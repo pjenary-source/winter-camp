@@ -1,0 +1,569 @@
+import {worlds} from './landscape.js';
+import {taskKey as id,stepsFor,taskFor,editions,evaluate,firstRight,typed} from './attempts.js';
+import {workshops,kitName} from './workshop.js';
+import {subjects,names,phases} from './course.js';
+import {focus,previousFocus,lessonId} from './focus.js';
+import {expedition} from './game.js';
+import {assess} from './grading.js';
+import {loadState,saveState,todayStr,configured,settings} from './web.js';
+const book=loadState().winterCamp2026 ??= {};
+const $=s=>document.querySelector(s);
+const root=$('#root');
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const days=Array.from({length:28},(_,i)=>i);
+const completed=(d,s)=>editions(d,s).some(version=>book[id(d,s,version)]?.done)||(focus[d].subject===s&&(book[lessonId(d)]?.done||book['focus-'+d]?.done));
+const count=d=>subjects.filter((_,s)=>completed(d,s)).length;
+// Always resume at the first gap, even in old saves with later check-ins.
+const now=()=>days.find(d=>count(d)<3)??27;
+const unlocked=d=>Number.isInteger(d)&&d>=0&&d<=now();
+const lock=d=>unlocked(d)?'':'disabled title="先完成第 '+(now()+1)+' 天的语数英打卡"';
+let day=now(), cleanup=()=>{};
+const active=new Set();
+const game=expedition({book,save:saveState,completed,count,now,unlocked,lock,choose:d=>visit(d,home),enter:s=>openTask(s),detail:overview,log:journal});
+function visit(d,render){
+ if(!unlocked(d)){game.showLock();return}
+ day=d;render();
+}
+function home(){screen('',false);game.map(day)}
+$('#explore').onclick=home;
+const lab=workshops(game.bot);
+// Day and subject share an assignment across the quiz, mini-lesson and saved editions.
+const labKey=(d,s)=>'lab-'+d+'-'+s;
+const labPlan=[
+ {d:0,s:2,kit:2,always:true},
+ {d:1,s:1,kit:1,when:()=>true},
+ {d:5,s:0,kit:0,when:q=>q===subjects[0][5].steps[2]},
+ {d:7,s:0,kit:3,when:q=>!!q.pinyin},
+ {d:14,s:2,kit:4,when:q=>q===subjects[2][14].steps[0]}
+];
+function assigned(d,s){
+ if(completed(d,s))return;
+ const plan=labPlan.find(p=>p.d===d&&p.s===s);
+ if(!plan)return;
+ const record=book[labKey(d,s)];
+ if(!record?.passed&&(plan.always||record?.due))return plan;
+}
+function runLab(plan,resume){
+ const key=labKey(plan.d,plan.s);
+ const record=book[key]??={kit:plan.kit,due:true};
+ saveState();
+ lab.launch(plan.kit,plan.d,()=>{
+   record.passed=todayStr();saveState();resume();
+ });
+}
+function labGate(s,resume){
+ const plan=assigned(day,s);
+ if(!plan)return false;
+ panel(names[s]+' · 今日实验','<h1>'+kitName(plan.kit)+'</h1><p>完成这一轮实验，再继续本科学习。实验和练习合计一颗星。</p><button class="primary" id="required-lab">继续实验</button>');
+ $('#required-lab').onclick=()=>runLab(plan,resume);
+ $('#required-lab').click();
+ return true;
+}
+function screen(html,quiet=true){
+ cleanup(); cleanup=()=>{};if(quiet)game.quiet(day);root.innerHTML=html;scrollTo(0,0);
+}
+const art=(name,cls='')=>`<img class="${cls}" alt="" src="./${name}.png" draggable="false">`;
+const icons=['book','math','english'];
+function overview(){
+ const week=Math.floor(day/7), total=days.filter(d=>count(d)===3).length;
+ screen(`<div class="camp">
+ <section class="hero">
+ <button id="chapters">第 ${week+1} 章　${worlds[week]} ﹀</button>
+ <h1>${total===28?'雪岭之旅，圆满收官！':'第 '+(day+1)+' 天的探险任务'}</h1>
+ <div class="row"><h2>${count(day)===3?'三科已打卡':count(day)+' / 3 科'}${game.stars(day)}</h2>
+ <b>已点亮 ${total} / 28 天</b></div></section>
+ <div class="week" hidden>${phases.map((phase,i)=>`<button class="${i===week?'on':''}" data-day="${i*7}" ${lock(i*7)}>${worlds[i]} · ${phase}</button>`).join('')}</div>
+ <div class="days">${days.slice(week*7,week*7+7).map(d=>`<button class="${count(d)===3?'done ':''}${d===day?'on':''}" data-day="${d}" ${lock(d)} aria-label="第${d+1}天，${unlocked(d)?'已完成'+count(d)+'科':'未解锁'}">${d%7===6?art('chest'):d+1}</button>`).join('')}</div>
+ <div class="tasks">${subjects.map((course,s)=>{
+ const t=course[day],v=book[id(day,s)]||{},done=completed(day,s);
+ const lesson=focus[day], guided=book[lessonId(day)]||{};
+ const type=t.film?'3D 影片':!t.steps?'口述解答':t.steps[0].pinyin?'独立注音':t.steps[0].audio?'听力挑战':t.steps.some(q=>q.fill)?'独立填空':'互动挑战';
+ const due=assigned(day,s);
+ const action=due?'先做实验':active.has(v)?'正在点评…':v.pending?'继续点评':v.done?'回顾挑战':v.draft||v.attempts||v.time||v.writing?'继续挑战':'开始挑战';
+ const extra=lesson.subject===s?`<button class="alternate" data-focus>${art('lantern')}${guided.done?'回顾':guided.answers?'继续':'小课'} · ${lesson.title}</button>`:'';
+ return `<section class="task t${s}">
+  <div class="badge-scene">${art(icons[s],'subject-art')}<span class="tag">${names[s]}</span>${art('star',done?'earned':'unlit')}</div>
+  <div class="mission-copy"><h2>${t.title}</h2><small>${due?'必做 · '+kitName(due.kit):type+' · '+t.topic}</small></div>
+  <button data-task="${s}">${action}　›</button>${extra}</section>`;
+ }).join('')}</div>
+ <div class="camp-tools"><h3>探险实验室 · ${names.some((_,s)=>assigned(day,s))?'其余选练':'自由选练'}</h3>${lab.bar()}</div>
+ <footer><span>${count(day)<3?'还差'+names.filter((_,s)=>!completed(day,s)).join('、')+(day===27?'，完成即可结营':'，打卡后解锁第 '+(day+2)+' 天'):day===27?'全部关卡已完成':'第 '+(day+2)+' 天已解锁'}</span>
+ ${day%7===6?'<button id="prize">宝箱挑战</button>':''}
+ ${day+1<now()?'<button id="today">回到当前关</button>':''}
+ ${day<27?`<button id="tomorrow" ${lock(day+1)}>下一天 ›</button>`:''}</footer></div>`);
+ $('#chapters').onclick=()=>{const menu=$('.week');menu.hidden=!menu.hidden};
+ root.querySelectorAll('[data-kit]').forEach(b=>{
+   const kit=+b.dataset.kit,plan=labPlan.find(p=>p.d===day&&p.kit===kit&&assigned(day,p.s));
+   if(plan){b.classList.add('required-kit');b.insertAdjacentHTML('beforeend','<strong>必做</strong>')}
+   b.onclick=()=>plan?openTask(plan.s):lab.launch(kit,day);
+ });
+ root.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>visit(+b.dataset.day,overview));
+ root.querySelectorAll('[data-task]').forEach(b=>b.onclick=()=>openTask(+b.dataset.task));
+ $('[data-focus]').onclick=()=>openFocus();
+ if(root.querySelector('#today'))$('#today').onclick=()=>visit(now(),overview);
+ if($('#prize'))$('#prize').onclick=()=>game.treasure(week);
+ if($('#tomorrow'))$('#tomorrow').onclick=()=>visit(day+1,overview);
+}
+function meter(index,total){
+ return `<div class="checkpoint"><div>${Array.from({length:total},(_,i)=>`<i class="${i<index?'passed':i===index?'current':''}"></i>`).join('')}</div><b>${index+1} / ${total}</b></div>`;
+}
+function panel(label,body){
+ const s=names.findIndex(n=>label.startsWith(n));
+ const tag=s===-1?'探险档案':names[s]+' · 第 '+(day+1)+' 天';
+ const topic=s===-1?label:label.split('·').at(-1).trim();
+ screen(`<section class="panel t${s}"><div class="ribbon">${art(icons[s]||'book')}<div><small>${tag}</small><b>${topic}</b></div></div>
+ <article class="paper">${body}</article>
+ <aside class="guide">${art(game.bot())}</aside></section>`);
+ $('#back').onclick=overview;
+}
+function openTask(s,version){
+ if(labGate(s,()=>openTask(s,version)))return;
+ const task=taskFor(day,s,version),state=book[id(day,s,version)]??={};
+ const label=names[s]+'　/　第 '+(day+1)+' 天　·　'+task.topic;
+ if(task.steps)return quiz(task,state,label,state.done?0:state.step||0);
+ if(task.film&&!state.watched)return movie(state,label,()=>openTask(s,version));
+ response(task,state,label);
+}
+// Show only the extra teaching that the first attempt calls for.
+function coach(q,choice){
+ if(q.hint)return q.hint;
+ const answer=q.choices[choice];
+ if(answer==='winned')return '你想到用过去式了。可是 win 不走直接加 ed 这条路。把 win 和 won 读成一对，闭眼回想中间换了哪个字母。';
+ if(answer==='visitted')return '你想到了双写。拍两下，第一下重、第二下轻，读 VIS-it。末尾那拍很轻，保留一个 t，加 ed 就好。';
+ if(answer==='planing')return '把 plan 拆开看看。只有一个重读音节，短元音 a 后只有 n，先再写一个 n，才接 ing。';
+ if(answer==='shēn qì')return '声调选对了！再试一次收尾。“身”把舌尖抵上去，“生”把舌根抬起来。哪一个词末尾有 g？';
+ if(answer==='shéng qì')return '后鼻音选对了。把手指平着划过去读第一声，再向上划读第二声，听听录音里是哪一种。';
+ return q.lesson;
+}
+function mark(v){
+ v.done ||= todayStr();saveState();
+}
+function celebrate(){
+ const badge=document.createElement('div');badge.className='won-star';
+ badge.innerHTML=art('star')+(count(day)<3?'本次打卡 +1 星':day===27?'三科完成，恭喜结营！':'第 '+(day+2)+' 天已解锁！');
+ badge.setAttribute('role','status');root.append(badge);
+ setTimeout(()=>badge.remove(),1850);
+}
+function splitExperiment({unit,total,used,n},v) {
+ const bar=$('#strip');
+ const render=all=>{
+   const share=(all?total:total-used)/n;
+   bar.innerHTML=`<b>把哪一段平均分成 ${n} 份？</b>
+    <div class="row"><button aria-pressed="${!all}">余下的</button><button aria-pressed="${all}">原有的</button></div>
+    <div class="bar"><span style="width:${all?0:used/total*100}%"></span>${Array.from({length:n},()=>'<i>'+share+'</i>').join('')}</div>
+    <small>${all?'全长都参与平分':'灰色已用掉，只有余下部分参与平分'}。橙色一份是 ${share} ${unit}。</small>`;
+   bar.querySelectorAll('button').forEach((b,j)=>b.onclick=()=>{
+     v.model=true;saveState();render(j===1);
+   });
+ };
+ render(false);
+}
+function answerField(q,value=''){
+ return `<form class="write-answer" autocomplete="off">
+ ${q.pinyin?`<div class="word-tiles">${[...q.word].map(char=>'<span>'+esc(char)+'</span>').join('')}</div>`:''}
+ <label for="answer">${q.pinyin?'给上面的词注音 · 声调可省略':'写下你的答案'}</label>
+ <div><input id="answer" lang="en" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="120" placeholder="${q.pinyin?'输入拼音，音节可用空格分开':'在这里输入'}" value="${esc(value)}">
+ <button class="primary" id="check">确认答案</button></div></form>`;
+}
+function quiz(task,v,label,i){
+ const s=names.findIndex(n=>label.startsWith(n));
+ const steps=stepsFor(task,v),q=steps[i];
+ const extra=i>=task.steps.length;
+ panel(label,`<div class="row"><h1>${extra?'换个情境，自己试试':task.title}</h1>${meter(i,steps.length)}</div>
+ ${q.audio?'<button id="listen">▶　听录音</button><small id="hear">　听完再选，可以重听。</small>':''}
+ ${q.circles?'<div class="rings">'+('<i></i>'.repeat(q.circles))+'</div>':''}
+ <h2>${esc(q.question)}</h2>
+ ${typed(q)?answerField(q,v.writing?.[i]):`<div class="choices">${q.choices.map((value,j)=>`<button ${q.audio?'disabled':''}><b>${'ABCD'[j]}</b>${esc(value)}</button>`).join('')}</div>`}
+ <div id="explain" hidden aria-live="polite"></div>
+ <div id="strip" hidden></div><button class="primary" hidden id="next"></button>`);
+ const options=[...root.querySelectorAll('.choices button')],input=$('#answer'),info=$('#explain');
+ let solved=false;
+ if(q.audio){
+   const sound=new Audio('./'+q.audio+'.mp3');
+   const play=$('#listen'),hear=$('#hear');
+   play.onclick=()=>{sound.currentTime=0;sound.play().catch(()=>hear.textContent='　播放失败，请再点一次。')};
+   sound.onended=()=>{if(!solved&&!assigned(day,s))options.forEach(el=>el.disabled=false);play.textContent='↻　再听一次';hear.textContent=''};
+   cleanup=()=>{sound.onended=null;sound.pause()};
+ }
+ function submit(answer,b){
+   if(solved||assigned(day,s))return;
+   info.hidden=false;
+   if(input&&!answer){info.className='help';info.textContent='先写下你的想法再确认。';input.focus();return}
+   const attempts=(v.attempts??={})[i]??=[];
+   const result=evaluate(q,answer);
+   solved=result.ok;
+   attempts.push(answer);
+   info.className=solved?'comment':'help';
+   if(input){
+     let message=result.feedback;
+     if(!solved&&attempts.length>=2)message+='　读一遍示范，再自己写一次。'+(q.pinyin?q.pinyin.join(' '):q.fill[0])+'。'+q.lesson;
+     info.textContent=message;
+     if(!solved&&q.diagram){
+       const diagram=document.createElement('div');
+       diagram.innerHTML='<div class="gold-line" aria-label="从左到右为 A、P、Q、B"><b>A</b><b>P</b><b>Q</b><b>B</b></div>';
+       diagram.append(q.diagram);info.append(diagram);
+     }
+     root.querySelectorAll('.word-tiles span').forEach((el,j)=>{
+       el.className=solved?'right':result.wrong?.includes(j)?'retry':'';
+     });
+     if(!solved){input.focus();input.select();$('#check').textContent='再试一次'}
+     else {input.disabled=true;$('#check').hidden=true;delete v.writing?.[i]}
+   }else{
+     b.className=solved?'yes':'no';b.disabled=true;
+     info.textContent=solved?'判断正确！ '+q.lesson:'想一想，再选一次。 '+coach(q,answer);
+   }
+   if(solved&&task.follow&&firstRight(v,q,i)){
+     info.innerHTML='<details><summary>'+(extra?'这次独立答对了':'回答正确')+' · 看理由</summary>'+esc(info.textContent)+'</details>';
+   }
+   if(q.strip&&!solved&&$('#strip').hidden){
+     $('#strip').hidden=false;splitExperiment(q.strip,v);
+   }
+   const plan=!solved&&!completed(day,s)&&task===subjects[s][day]&&!book[labKey(day,s)]?.passed&&labPlan.find(p=>p.d===day&&p.s===s&&p.when?.(q));
+   if(plan){
+     book[labKey(day,s)]={kit:plan.kit,due:true};
+     const launch=$('#next');
+     launch.hidden=false;launch.textContent='先做'+kitName(plan.kit)+'，再订正 →';
+     if(input)$('#check').disabled=true;
+     const disabled=options.map(o=>o.disabled);
+     options.forEach(o=>o.disabled=true);
+     launch.onclick=()=>runLab(plan,()=>{
+       launch.hidden=true;
+       if(input)$('#check').disabled=false;
+       options.forEach((o,j)=>o.disabled=disabled[j]);
+     });
+   }
+   if(solved){
+     options.forEach(o=>o.disabled=true);
+     const last=i===stepsFor(task,v).length-1;
+     v.step=Math.max(v.step||0,i+1);
+     if(last){
+       const fresh=!completed(day,names.findIndex(n=>label.startsWith(n)));
+       mark(v);
+       if(fresh)celebrate();
+     }
+     const next=$('#next');next.hidden=false;next.textContent=last?'✓ 已打卡，回营地':i+1===task.steps.length?'换个情境试试 →':'下一步 →';
+     next.onclick=()=>last?overview():quiz(task,v,label,i+1);
+     next.focus({preventScroll:true});
+   }
+   saveState();
+   (solved||plan?$('#next'):info).scrollIntoView({block:'nearest'});
+ }
+ if(input){
+   input.oninput=()=>{(v.writing??={})[i]=input.value;saveState()};
+   input.form.onsubmit=e=>{e.preventDefault();submit(input.value.trim())};
+ }else options.forEach((b,j)=>b.onclick=()=>submit(j,b));
+}
+function movie(v,label,finish){
+ panel(label,`<h1>雪燕号的返航任务</h1><video preload="metadata" playsinline disablepictureinpicture poster="rescue.jpg" src="rescue.mp4"></video>
+ <progress value="0" max="1"></progress><div class="row"><button class="primary" id="play">▶　播放短片</button><small id="status">约 76 秒　·　离开时自动暂停</small></div>
+ <p>观察每一次电量变化，看完请你给下一班指挥员讲讲。</p>`);
+ const film=$('video'),play=$('#play'),status=$('#status');
+ let limit=v.time||0;
+ film.onloadedmetadata=()=>{if(limit&&limit<film.duration)film.currentTime=limit};
+ film.oncontextmenu=e=>e.preventDefault();
+ film.onseeking=()=>{if(film.currentTime>limit+.25)film.currentTime=limit};
+ film.onratechange=()=>{if(film.playbackRate!==1)film.playbackRate=1};
+ film.ontimeupdate=()=>{
+   if(film.seeking||!film.duration)return;
+   limit=Math.max(limit,film.currentTime);
+   $('progress').value=limit/film.duration;
+   if(!v.watched&&limit-(v.time||0)>2){v.time=limit;saveState()}
+ };
+ film.onplay=()=>play.textContent='Ⅱ　暂停';
+ film.onpause=()=>{play.textContent='▶　继续观看';if(!v.watched){v.time=limit;saveState()}};
+ film.onended=()=>{v.watched=true;delete v.time;saveState();finish()};
+ film.onerror=()=>status.textContent='短片加载失败，请刷新重试。';
+ play.onclick=()=>film.paused?film.play().catch(()=>status.textContent='请点击播放重试'):film.pause();
+ const pause=()=>film.pause();
+ window.addEventListener('blur',pause);
+ cleanup=()=>{window.removeEventListener('blur',pause);pause();film.ontimeupdate=film.onended=null};
+}
+function speakToText(input,mic,notice,lang) {
+ const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+ let rec;
+ function stop(){
+   if(rec){rec.onresult=null;rec.abort();rec=null}
+ }
+ const fallback=()=>{notice.textContent='可在输入框按 Win + H 打开系统听写，或直接输入文字。';input.focus()};
+ mic.onclick=()=>{
+   if(!Speech)return fallback();
+   if(rec){rec.stop();return}
+   try {
+     const session=rec=new Speech();
+     session.lang=lang;session.continuous=true;
+     session.onresult=e=>{
+       for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal){
+         input.value=(input.value+(input.value?' ':'')+e.results[i][0].transcript).slice(0,1000);
+       }
+       input.oninput();
+     };
+     session.onerror=fallback;
+     session.onend=()=>{rec=null;mic.textContent='继续口述';if(notice.textContent==='正在听…')notice.textContent='请检查转写内容，确认后再提交。';if(input.isConnected)$('#submit').disabled=false};
+     session.start();mic.textContent='结束口述';notice.textContent='正在听…';$('#submit').disabled=true;
+   }catch{stop();fallback()}
+ };
+ return stop;
+}
+function feedback(result){
+ return `<h2>AI 点评　${result.score} / 3</h2>
+ <div class="criteria">${result.items.map(i=>`<div>${i.met?'✓ ':'再想想　'}${esc(i.why)}</div>`).join('')}</div>
+ <div class="comment">${esc(result.next)}</div>`;
+}
+function response(t,v,label){
+
+ panel(label,`<div class="mentor"><img src="./lantern.png" alt=""><div><small>讲给雪团听</small><h1>${t.title}</h1></div></div>
+ ${t.film?'<button id="again">↻ 重看短片</button>':''}
+ ${t.checks?'<div class="row"><span class="tag">换个例子，自己讲</span><button id="explain-again">回看示范</button></div>':''}
+ <div class="material">${esc(t.material)}</div>
+ ${t.source?'<small>'+esc(t.source)+'</small>':''}
+ <h2>${esc(t.question)}</h2>
+ <textarea aria-label="我的回答" rows="4" maxlength="1000" placeholder="用自己的话讲讲，口述后也可以改字。">${esc(v.draft)}</textarea>
+ <div class="row"><button id="mic">开始口述</button>
+ <button id="submit" class="primary">确认文字，交给 AI 点评</button></div>
+ <p id="notice" role="status" class="muted"></p>
+ <small>口述使用设备的语音服务。提交后，只把这道题、评分点和确认的文字交给家长配置的模型。请勿填写个人信息。</small>
+ <div id="result" aria-live="polite"></div>
+ <details id="hint"><summary>看一条提示</summary><p>${esc(t.lesson)}</p></details>
+ <div class="row"><button id="finish">回营地</button><button id="connection"></button></div>`);
+ const input=$('textarea'),submit=$('#submit'),mic=$('#mic'),notice=$('#notice'),result=$('#result'),connection=$('#connection');
+ const stop=speakToText(input,mic,notice,t.language||'zh-CN');
+ if(t.checks)$('#explain-again').onclick=()=>{v.hint=true;saveState();openFocus(true,t)};
+ if(t.film)$('#again').onclick=()=>movie(v,label,()=>response(t,v,label));
+ $('#finish').onclick=overview;
+ $('#hint').ontoggle=e=>{if(e.target.open){v.hint=true;saveState()}};
+ input.oninput=()=>{v.draft=input.value;saveState()};
+ let failure='';
+ connection.onclick=()=>settings(update);
+ function update(){
+   const waiting=active.has(v);
+   connection.disabled=waiting;
+   connection.textContent=configured()?'家长设置 · AI 已启用':'家长设置 · 配置 AI';
+   submit.disabled=mic.disabled=input.disabled=waiting;
+   submit.textContent=waiting?'正在逐项阅读…':!configured()?'保存回答并打卡':v.pending?'重试 AI 点评':v.reviews?'补充后再点评':'确认文字，交给 AI 点评';
+   const last=v.reviews?.at(-1);
+   notice.textContent=waiting?'已保存你的回答，可以先去学另一科。':v.pending?(failure||'已保存原话，启用 AI 后可补评。'):v.done?'已打卡。看过反馈后可以补充理由。':'可直接输入，也可以用 Win + H 听写。';
+   result.innerHTML=last?`<div class="material">上次提交　${esc(last.answer)}</div>${feedback(last)}`:'';
+   if(v.pending&&!v.done&&!waiting){
+     const skip=document.createElement('button');skip.textContent='先保存打卡，稍后补评';
+     skip.onclick=()=>{mark(v);overview()};
+     result.prepend(skip);
+   }
+ }
+ update();
+ const changed=()=>{update();result.scrollIntoView({block:'nearest'})};
+ vListeners.set(v,changed);
+ cleanup=()=>{stop();vListeners.delete(v)};
+ submit.onclick=async()=>{
+   const answer=input.value.trim();
+   if(!answer){notice.textContent='先用自己的话说一说，再提交。';return}
+   failure='';
+   if(!configured()){
+     const fresh=!completed(day,names.findIndex(n=>label.startsWith(n)));
+     stop();v.draft=answer;v.pending=true;mark(v);update();
+     if(fresh)celebrate();
+     return;
+   }
+   const assisted=!!v.hint;
+   stop();v.draft=answer;v.pending=true;saveState();active.add(v);update();
+   try{
+     const review=await assess(t,answer);
+     (v.reviews??=[]).push({...review,answer,hint:assisted,date:todayStr()});
+     const fresh=result.isConnected&&!completed(day,names.findIndex(n=>label.startsWith(n)));
+     v.pending=false;mark(v);
+     if(fresh)celebrate();
+   }catch(error){
+     failure=(/^(无法连接|点评请求未成功)/.test(error.message)?error.message:'未收到完整点评。')+'已保存回答，可以稍后补评。';
+     saveState();
+   }
+   finally{
+     active.delete(v);
+     if(vListeners.has(v))vListeners.get(v)();
+     else if($('.tasks'))overview();
+     else if($('#deck')&&!$('#popup').open)home();
+   }
+ };
+}
+const vListeners=new Map();
+// Hide secondary words only after the first independent judgement.
+function maskDemo(t){
+ const lines=t.example.split('\n').map((line,i)=>{
+   const part=t.compare.parts[i];
+   return '<div>'+esc(line).replace(part,'<span>'+esc(part)+'</span>')+'</div>';
+ });
+ return `<div id="compare">
+ ${lines.join('')}
+ <button id="cover" aria-pressed="false">遮住补充部分</button></div>`;
+}
+function openFocus(replay=false,t=focus[day]){
+ if(labGate(t.subject,()=>openFocus(replay,t)))return;
+ const v=book[t===focus[day]?lessonId(day):'focus-'+day]??={answers:[]};
+ const label=names[t.subject]+'　/　第 '+(day+1)+' 天　·　'+t.skill;
+ const showOral=()=>response(t,v,label);
+ if(!replay&&v.ready)return showOral();
+ function step(i){
+   const q=t.checks[i];
+   const compare=t.compare;
+   const kit=t.subject===0?(t.skill==='字音与词义'?3:0):t.subject===1?1:t.skill==='介词与搭配'?4:2;
+   panel(label,`<div class="row"><span class="tag">跟我学</span>${meter(i,t.checks.length)}
+    ${i===0?'<button id="direct">直接挑战新题，讲理由 →</button>':'<small>换个例子，讲讲你的依据</small>'}</div>
+    <h1>${esc(t.title)}</h1>
+    <div class="material focus-text">${esc(t.example)}</div>
+    <h2>${esc(q.ask)}</h2>
+    <div class="choices">${q.options.map((opt,k)=>`<button><b>${'ABCD'[k]}</b>${esc(opt)}</button>`).join('')}</div>
+    ${compare?maskDemo(t):''}
+    <div id="explain" hidden aria-live="polite"></div>
+    <div id="concept" class="material" hidden>${esc(t.summary)}<br><button id="practice">动手试试 · ${['阅读侦探','物资实验','拆句积木','拼音挑战','方位指令'][kit]}</button></div>
+    <button id="next" class="primary" hidden></button>`);
+   $('#practice').onclick=()=>lab.launch(kit,day);
+   if($('#direct'))$('#direct').onclick=()=>{
+     v.ready=true;saveState();showOral();
+   };
+   const tip=$('#explain'),next=$('#next'),buttons=root.querySelectorAll('.choices button');
+   if(compare){
+     const demo=$('#compare'),cover=$('#cover');
+     demo.hidden=i===0;
+     if(i>0)$('.focus-text').hidden=true;
+     cover.onclick=()=>{
+       const hide=demo.classList.toggle('covered');
+       cover.setAttribute('aria-pressed',String(hide));
+       cover.textContent=hide?'还原完整句子':'遮住补充部分';
+       if(!v.answers[i]?.length){(v.covered??={})[i]=true;saveState()}
+     };
+   }
+   function explain(b,k){
+     (v.answers[i]??=[]).push(k);
+     const ok=k===q.key;
+     if(compare&&i===0){$('#compare').hidden=false;$('.focus-text').hidden=true}
+     b.className=ok?'yes':'no';b.disabled=true;
+     tip.hidden=false;tip.className=ok?'comment':'help';
+     let help=q.help;
+     if(compare&&i===0){
+       if(!ok)help=compare.hints[v.reason]||q.help;
+       else if(v.reason!==compare.reasons[0])help='填对了。再核对一下理由。'+(compare.hints[v.reason]||q.help);
+     }
+     tip.textContent=(ok?'✓ ':'再试一次。')+help;
+     if(ok){
+       buttons.forEach(btn=>btn.disabled=true);
+       const last=i===t.checks.length-1;
+       $('#concept').hidden=!last;
+       next.hidden=false;next.textContent=last?'换个例子，自己讲 →':'继续 →';
+       next.onclick=()=>{
+         if(!last)return step(i+1);
+         v.ready=true;saveState();showOral();
+       };
+     }
+     saveState();
+     tip.scrollIntoView({block:'nearest'});
+   }
+   buttons.forEach((b,k)=>b.onclick=()=>{
+     if(!compare||i!==0||v.reason)return explain(b,k);
+     buttons.forEach(btn=>btn.disabled=true);
+     tip.hidden=false;tip.className='material';
+     tip.textContent='你选了 '+q.options[k]+'。第一句你主要看哪个词决定？这一步不计分。';
+     const row=document.createElement('div');row.className='row';
+     for(const reason of compare.reasons){
+       const pick=document.createElement('button');pick.textContent=reason;
+       pick.onclick=()=>{
+         v.reason=reason;
+         buttons.forEach(btn=>btn.disabled=false);
+         explain(b,k);
+       };
+       row.append(pick);
+     }
+     tip.append(row);tip.scrollIntoView({block:'nearest'});
+   });
+ }
+ const unfinished=t.checks.findIndex((q,i)=>!v.answers[i]?.includes(q.key));
+ step(replay?0:unfinished<0?t.checks.length-1:unfinished);
+}
+
+function lessonHistory(t,v,d){
+ const first=v.reviews?.[0];
+ const latest=v.reviews?.at(-1);
+ const checks=t.checks.map((q,i)=>{
+   const answers=v.answers[i]||[];
+   const skill=t.skills?.[i];
+   const detail=skill?`<b>${skill} · ${!answers.length?'未作答':answers[0]===q.key?'首选正确':'首选有误'}</b><br>`:'';
+   return `<p>${detail}${esc(q.ask)}<br>${v.covered?.[i]?'遮住补充部分后　':''}${answers.length?answers.map(k=>esc(q.options[k])).join(' → '):'未作答'}</p>`;
+ }).join('');
+ const attempt=t.checks.filter((q,i)=>v.answers[i]?.[0]===q.key).length;
+ const answered=t.checks.filter((_,i)=>v.answers[i]?.length).length;
+ const guidance=answered?'已答引导题首选正确 '+attempt+'/'+answered:v.ready?'直接挑战新题':'引导题未答';
+ const note=v.pending?'待补评':first?'首次讲解 '+first.score+'/3，最近 '+latest.score+'/3':'还未提交口述';
+ return `<details><summary>第 ${d+1} 天　${names[t.subject]} · ${esc(t.title)}　${esc(v.done||'学习中')}<br><small>${guidance}　·　${note}</small></summary>
+   <div class="material">${esc(t.example)}</div>${v.reason?'<p>第一句自述判断依据　'+esc(v.reason)+'</p>':''}${checks}
+   <div class="material">${esc(t.material)}<br>${esc(t.question)}</div>
+   ${(v.reviews||[]).map(r=>`<p>${esc(r.date)}　${r.hint?'看过提示':'未打开提示'}</p><p>${esc(r.answer)}</p>${feedback(r)}`).join('')}
+   <button data-lesson="${d}" ${t===previousFocus[d]?'data-previous':''}>${t===previousFocus[d]?'回到原版小课':'回到小课'}</button></details>`;
+}
+
+function spellingNotes(){
+ const missed=[],right=[];
+ for(const d of days)for(const version of editions(d,0)){
+   const t=taskFor(d,0,version),state=book[id(d,0,version)];
+   stepsFor(t,state)?.forEach((q,i)=>{
+     const answers=state?.attempts?.[i];
+     if(!q.pinyin||!answers?.length)return;
+     const initial=evaluate(q,answers[0]);
+     if(initial.ok){right.push(q.word);return}
+     const corrected=answers.some(ans=>evaluate(q,ans).ok);
+     const letters=initial.wrong.map(j=>q.word[j]).join('、');
+     missed.push(`<div><b>${esc(q.word)} · 第 ${d+1} 天</b>　${corrected?'已改对':'待巩固'}
+       <p>首次写成 ${esc(answers[0])}　→　${q.pinyin.join(' ')}</p>
+       <small>留意「${esc(letters)}」　${esc(initial.feedback)}</small></div>`);
+   });
+ }
+ if(!right.length&&!missed.length)return '';
+ return `<section class="spelling-notes"><h2>看字注音 · 首次写对 ${right.length} / ${right.length+missed.length} 词</h2>
+ ${right.length?'<p>一次写对　'+right.join('、')+'</p>':''}
+ ${missed.length?'<details open><summary>提示后再练的词 · '+missed.length+'</summary>'+missed.join('')+'</details>':''}
+ <small>这里只统计独立注音，声调不计入结果。</small></section>`;
+}
+function journal(){
+ const entries=[];
+ for(const d of days)subjects.forEach((course,s)=>{
+   const experiment=book[labKey(d,s)];
+   if(experiment)entries.push('<p>第 '+(d+1)+' 天　'+names[s]+' · '+kitName(experiment.kit)+'　'+(experiment.passed?'已完成实验':'待完成实验')+'</p>');
+   if(previousFocus[d]?.subject===s&&book['focus-'+d])entries.push(lessonHistory(previousFocus[d],book['focus-'+d],d));
+   if(focus[d].subject===s&&book[lessonId(d)])entries.push(lessonHistory(focus[d],book[lessonId(d)],d));
+   for(const version of editions(d,s)){
+   const old=version!==editions(d,s).at(-1);
+   const v=book[id(d,s,version)],t=taskFor(d,s,version);
+   if(!v)continue;
+   const steps=stepsFor(t,v);
+   const first=steps?.filter((q,i)=>firstRight(v,q,i)).length;
+   const extra=t.follow&&steps[t.steps.length];
+   const transfer=extra?(!v.attempts?.[t.steps.length]?.length?'待换题验证':
+     firstRight(v,extra,t.steps.length)?'换题首次答对':'换题仍需提示'):t.follow&&v.done?'首轮全对，未加练':'';
+   const note=steps?'首次答对 '+first+' / '+steps.length+(transfer?' · '+transfer:''):
+      v.pending?'待补评':v.reviews?'首次 '+v.reviews[0].score+' / 3 · 最近 '+v.reviews.at(-1).score+' / 3':'学习中';
+   const history=steps?steps.map((q,i)=>`<p>${i===t.steps.length?'换题验证　':''}${esc(q.question)}<br>回答　${v.attempts?.[i]?.map(j=>esc(typed(q)?j:q.choices[j])).join(' → ')||'还未作答'}${v.attempts?.[i]?.length?'<br>'+esc(q.lesson):''}</p>`).join(''):
+     (v.pending?'<p>待补评　'+esc(v.draft)+'</p>':'')+(v.reviews||[]).map(ans=>`<p>${esc(ans.date)} ${ans.hint?'· 看过提示':''}</p><p>${esc(ans.answer)}</p>${feedback(ans)}`).join('');
+   entries.push(`<details><summary>第 ${d+1} 天　${names[s]} · ${t.title}　${esc(v.done||'未完成')}<br><small>${note}</small></summary>${t.basis?'<div class="material">错题整理　'+esc(t.basis)+'</div>':''}${history}
+   <button data-review="${d}-${s}" data-version="${version}" ${old?'data-old':''}>${old?'回到原版任务':'回到这次学习'}</button></details>`);
+   }
+ });
+ panel('学习手记',`<h1>独立完成，还是听了提示？</h1>${spellingNotes()}<p>打卡记录学习过程。看同一专题隔几天能不能自己讲清楚，AI 点评仅供参考。</p>${entries.reverse().join('')||'<p>完成第一次学习后，这里会保留你的思路。</p>'}`);
+ root.querySelectorAll('[data-review],[data-lesson]').forEach(b=>{
+   const [d,s]=(b.dataset.review??b.dataset.lesson).split('-').map(Number);
+   if(!unlocked(d)){b.disabled=true;b.textContent='第 '+(d+1)+' 天尚未解锁'}
+   b.onclick=()=>visit(d,()=>s==null?openFocus(false,b.hasAttribute('data-previous')?previousFocus[d]:focus[d]):openTask(s,+b.dataset.version));
+ });
+}
+$('#log').onclick=journal;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)$('video')?.pause()});
+window.addEventListener('pagehide',()=>cleanup());
+const params=new URLSearchParams(location.search);
+const requested=Number(params.get('lesson')??params.get('day')??(day+1))-1;
+if(!unlocked(requested)){
+ home();game.showLock();
+}else{
+ day=requested;
+ const task=params.get('task');
+ if(params.has('lesson'))openFocus();
+ else if(['chinese','math','english'].includes(task))openTask(['chinese','math','english'].indexOf(task));
+ else if(task==='camp')overview();
+ else if(params.get('lab')==='number'){
+   overview();lab.launch(2,day);
+ }else home();
+}

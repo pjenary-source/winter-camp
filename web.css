@@ -1,0 +1,11 @@
+.web-settings{line-height:1.5;text-align:left;overflow-wrap:anywhere;color:#143f69}
+.web-settings p{font-size:15px;margin:8px 0}
+.web-settings label{display:block;font-weight:bold;margin:10px 0 4px}
+#popup .web-settings input:not([type=checkbox]){display:block;font-size:16px;max-width:100%;text-align:left;padding:9px 12px;margin-top:4px;border-radius:12px;font-weight:normal}
+#popup .web-settings .remember{display:flex;align-items:center;gap:8px}
+#popup .web-settings #remember{width:19px;height:19px;flex:none;accent-color:#0571e2}
+.web-settings small{font-size:13px;display:block;color:#426486}
+#model-status{color:#074ea2;font-weight:bold}
+#model-check{color:#9c3814}
+.web-settings details{margin-top:16px}
+.storage-warning{position:fixed;z-index:999;inset:auto 0 0;background:#951f05;color:white;text-align:center;padding:6px}
