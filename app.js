@@ -3,9 +3,9 @@ import {taskKey as id,stepsFor,taskFor,editions,evaluate,firstRight,typed} from 
 import {workshops,kitName} from './workshop.js';
 import {subjects,names,phases} from './course.js';
 import {focus,previousFocus,lessonId} from './focus.js';
-import {expedition} from './game.js';
-import {assess} from './grading.js';
-import {loadState,saveState,todayStr,configured,settings} from './web.js';
+import {expedition} from './game.js?v=family-sync-1';
+import {assess} from './grading.js?v=family-sync-1';
+import {loadState,saveState,todayStr,configured,settings,restoreAccount} from './web.js?v=family-sync-1';
 const book=loadState().winterCamp2026 ??= {};
 const $=s=>document.querySelector(s);
 const root=$('#root');
@@ -553,6 +553,10 @@ function journal(){
 $('#log').onclick=journal;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)$('video')?.pause()});
 window.addEventListener('pagehide',()=>cleanup());
+await restoreAccount(changed=>{
+ if(changed&&$('#deck')&&!$('#popup').open){day=now();home()}
+});
+day=now();
 const params=new URLSearchParams(location.search);
 const requested=Number(params.get('lesson')??params.get('day')??(day+1))-1;
 if(!unlocked(requested)){

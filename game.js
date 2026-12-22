@@ -1,4 +1,4 @@
-import {settings} from './web.js';
+import {settings} from './web.js?v=family-sync-1';
 import {landscape,worlds} from './landscape.js';
 import {names} from './course.js';
 import {independentlySolved} from './attempts.js';
@@ -176,7 +176,7 @@ export function expedition({book,save,completed,count,now,unlocked,lock,choose,e
    ${decor.includes(state.decor)?art(state.decor,'decoration'):''}
    <nav class="dock">${['探险地图',...names,'成就馆','背包'].map((label,i)=>`<button>${art(['compass',...subjectsArt,'medal','pack'][i])}${label}${i>0&&i<=3&&completed(d,i-1)?'<em>✓</em>':''}</button>`).join('')}</nav>
    <button class="leave" id="parent">家长设置</button>`;
-  $('#parent').onclick=()=>settings();
+  $('#parent').onclick=()=>settings(()=>{if($('#deck'))choose(now())});
   $('#music').onclick=e=>{state.sound=!state.sound;save();sound();e.currentTarget.setAttribute('aria-pressed',String(state.sound))};
   $('#world').onclick=atlas;$('#stars').onclick=trophies;$('#jump').onclick=()=>go(now());$('#history').onclick=log;$('.buddy').onclick=bag;
   all('.dock button').forEach((b,i)=>b.onclick=[atlas,()=>openStudy(0),()=>openStudy(1),()=>openStudy(2),trophies,bag][i]);

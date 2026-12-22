@@ -1,4 +1,4 @@
-import {requestTextAssessment} from './web.js';
+import {requestTextAssessment} from './web.js?v=family-sync-1';
 
 export function messagesFor(task,answer) {
   const {material,question,criteria}=task;
