@@ -5,6 +5,8 @@ import {subjects,names,phases} from './course.js';
 import {focus,previousFocus,lessonId} from './focus.js';
 import {expedition} from './game.js?v=family-settings-3';
 import {assess} from './grading.js?v=family-settings-3';
+import {holidayMinutes, rewardRecord, beginReward, recordMiss, finishReward, rewardDate, subjectMedal, rewardBreakdown, dateBreakdown, dateReward} from './rewards.js';
+import {makeupQuestions, bonusQuestions} from './reward-practice.js';
 import {loadState,saveState,todayStr,configured,restoreAccount} from './web.js?v=family-settings-3';
 const book=loadState().winterCamp2026 ??= {};
 const $=s=>document.querySelector(s);
@@ -86,6 +88,7 @@ function overview(){
   <div class="mission-copy"><h2>${t.title}</h2><small>${due?'必做 · '+kitName(due.kit):type+' · '+t.topic}</small></div>
   <button data-task="${s}">${action}　›</button>${extra}</section>`;
  }).join('')}</div>
+ ${rewardCard()}
  <div class="camp-tools"><h3>探险实验室 · ${names.some((_,s)=>assigned(day,s))?'其余选练':'自由选练'}</h3>${lab.bar()}</div>
  <footer><span>${count(day)<3?'还差'+names.filter((_,s)=>!completed(day,s)).join('、')+(day===27?'，完成即可结营':'，打卡后解锁第 '+(day+2)+' 天'):day===27?'全部关卡已完成':'第 '+(day+2)+' 天已解锁'}</span>
  ${day%7===6?'<button id="prize">宝箱挑战</button>':''}
@@ -100,6 +103,7 @@ function overview(){
  root.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>visit(+b.dataset.day,overview));
  root.querySelectorAll('[data-task]').forEach(b=>b.onclick=()=>openTask(+b.dataset.task));
  $('[data-focus]').onclick=()=>openFocus();
+ root.querySelectorAll('[data-bonus]').forEach(b=>b.onclick=()=>openBonus(b.dataset.bonus));
  if(root.querySelector('#today'))$('#today').onclick=()=>visit(now(),overview);
  if($('#prize'))$('#prize').onclick=()=>game.treasure(week);
  if($('#tomorrow'))$('#tomorrow').onclick=()=>visit(day+1,overview);
@@ -117,12 +121,18 @@ function panel(label,body){
  $('#back').onclick=overview;
 }
 function openTask(s,version){
+ const route=requiredRoute(day,s);
+ if(route?.startsWith('focus-'))return openFocus(false,route===lessonId(day)?focus[day]:previousFocus[day]);
+ if(route)version=editions(day,s).find(edition=>id(day,s,edition)===route)??version;
  if(labGate(s,()=>openTask(s,version)))return;
- const task=taskFor(day,s,version),state=book[id(day,s,version)]??={};
+ const key=id(day,s,version),task=taskFor(day,s,version),state=book[key]??={};
  const label=names[s]+'　/　第 '+(day+1)+' 天　·　'+task.topic;
- if(task.steps)return quiz(task,state,label,state.done?0:state.step||0);
+ if(task.steps){
+   const step=state.done?0:state.step||0;
+   return step<stepsFor(task,state).length?quiz(task,state,label,step,key):finishQuiz(task,state,label,s);
+ }
  if(task.film&&!state.watched)return movie(state,label,()=>openTask(s,version));
- response(task,state,label);
+ response(task,state,label,key);
 }
 // Show only the extra teaching that the first attempt calls for.
 function coach(q,choice){
@@ -135,12 +145,20 @@ function coach(q,choice){
  if(answer==='shéng qì')return '后鼻音选对了。把手指平着划过去读第一声，再向上划读第二声，听听录音里是哪一种。';
  return q.lesson;
 }
-function mark(v){
- v.done ||= todayStr();saveState();
+function startReward(d){
+ return beginReward(book,d,s=>completed(d,s));
+}
+function requiredRoute(d,s){
+ return !completed(d,s)?rewardRecord(book,d)?.requiredRoute?.[s]:undefined;
+}
+function mark(v,d,s,firstPerfect=false){
+ const date=todayStr();
+ if(!completed(d,s))finishReward(startReward(d),s,firstPerfect,date);
+ v.done ||= date;saveState();
 }
 function celebrate(){
  const badge=document.createElement('div');badge.className='won-star';
- badge.innerHTML=art('star')+(count(day)<3?'本次打卡 +1 星':day===27?'三科完成，恭喜结营！':'第 '+(day+2)+' 天已解锁！');
+ badge.innerHTML=art('star')+(count(day)<3?'本次打卡 +1 星':'三科完成 · 今日奖励 '+dateReward(book,todayStr())+' 分钟'+(day===27?' · 恭喜结营！':' · 解锁第 '+(day+2)+' 天'));
  badge.setAttribute('role','status');root.append(badge);
  setTimeout(()=>badge.remove(),1850);
 }
@@ -165,11 +183,12 @@ function answerField(q,value=''){
  <div><input id="answer" lang="en" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="120" placeholder="${q.pinyin?'输入拼音，音节可用空格分开':'在这里输入'}" value="${esc(value)}">
  <button class="primary" id="check">确认答案</button></div></form>`;
 }
-function quiz(task,v,label,i){
+function quiz(task,v,label,i,route){
+ const d=day;
  const s=names.findIndex(n=>label.startsWith(n));
  const steps=stepsFor(task,v),q=steps[i];
  const extra=i>=task.steps.length;
- panel(label,`<div class="row"><h1>${extra?'换个情境，自己试试':task.title}</h1>${meter(i,steps.length)}</div>
+ panel(label,`<div class="row"><h1>${extra?'补题 · 换个情境':task.title}</h1>${meter(i,steps.length)}</div>
  ${q.audio?'<button id="listen">▶　听录音</button><small id="hear">　听完再选，可以重听。</small>':''}
  ${q.circles?'<div class="rings">'+('<i></i>'.repeat(q.circles))+'</div>':''}
  <h2>${esc(q.question)}</h2>
@@ -191,6 +210,12 @@ function quiz(task,v,label,i){
    if(input&&!answer){info.className='help';info.textContent='先写下你的想法再确认。';input.focus();return}
    const attempts=(v.attempts??={})[i]??=[];
    const result=evaluate(q,answer);
+   const primary=!extra&&!completed(d,s);
+   const penalty=primary&&!attempts.length&&!result.ok;
+   if(primary){
+     const record=startReward(d);
+     if(penalty)recordMiss(record,s,'q'+i,route);
+   }
    solved=result.ok;
    attempts.push(answer);
    info.className=solved?'comment':'help';
@@ -218,6 +243,7 @@ function quiz(task,v,label,i){
    if(q.strip&&!solved&&$('#strip').hidden){
      $('#strip').hidden=false;splitExperiment(q.strip,v);
    }
+   if(penalty)info.append('　首次答错扣 1 分钟；看提示订正，后面有一道同类补题。');
    const plan=!solved&&!completed(day,s)&&task===subjects[s][day]&&!book[labKey(day,s)]?.passed&&labPlan.find(p=>p.d===day&&p.s===s&&p.when?.(q));
    if(plan){
      book[labKey(day,s)]={kit:plan.kit,due:true};
@@ -236,13 +262,11 @@ function quiz(task,v,label,i){
      options.forEach(o=>o.disabled=true);
      const last=i===stepsFor(task,v).length-1;
      v.step=Math.max(v.step||0,i+1);
-     if(last){
-       const fresh=!completed(day,names.findIndex(n=>label.startsWith(n)));
-       mark(v);
-       if(fresh)celebrate();
-     }
-     const next=$('#next');next.hidden=false;next.textContent=last?'✓ 已打卡，回营地':i+1===task.steps.length?'换个情境试试 →':'下一步 →';
-     next.onclick=()=>last?overview():quiz(task,v,label,i+1);
+     const pending=last?remainingMakeups(task,v,s):[];
+     if(last&&!pending.length)completeQuiz(task,v,s);
+     const next=$('#next');next.hidden=false;
+     next.textContent=last?(pending.length?'继续补题 →':'✓ 已打卡，回营地'):i+1===task.steps.length?'换个情境试试 →':'下一步 →';
+     next.onclick=()=>last?(pending.length?finishQuiz(task,v,label,s):overview()):quiz(task,v,label,i+1,route);
      next.focus({preventScroll:true});
    }
    saveState();
@@ -252,6 +276,106 @@ function quiz(task,v,label,i){
    input.oninput=()=>{(v.writing??={})[i]=input.value;saveState()};
    input.form.onsubmit=e=>{e.preventDefault();submit(input.value.trim())};
  }else options.forEach((b,j)=>b.onclick=()=>submit(j,b));
+}
+function remainingMakeups(task,v,s){
+ if(completed(day,s))return [];
+ const missed=task.steps.map((q,i)=>i).filter(i=>v.attempts?.[i]?.length&&!firstRight(v,task.steps[i],i));
+ // The existing answer-specific transfer question covers the first missed step.
+ if(task.follow)missed.shift();
+ return missed.filter(i=>!v.makeups?.[i]);
+}
+function completeQuiz(task,v,s){
+ const fresh=!completed(day,s);
+ mark(v,day,s,task.steps.every((q,i)=>firstRight(v,q,i)));
+ if(fresh)celebrate();
+}
+function finishQuiz(task,v,label,s){
+ const pending=remainingMakeups(task,v,s);
+ if(!pending.length){completeQuiz(task,v,s);return overview()}
+ const i=pending[0],questions=makeupQuestions(day,s,task);
+ practiceQuestion(label,'同类补题',questions[(day+i)%questions.length],true,ok=>{
+   if(!ok)return;
+   (v.makeups??={})[i]=true;
+   if(remainingMakeups(task,v,s).length)saveState();
+   else completeQuiz(task,v,s);
+ },()=>completed(day,s)?overview():finishQuiz(task,v,label,s));
+}
+function finishOralMakeup(t,v,label,s){
+ const questions=makeupQuestions(day,s,t);
+ practiceQuestion(label,'换个情境，巩固这个知识点',questions[day%questions.length],true,ok=>{
+   if(!ok)return;
+   const fresh=!completed(day,s);
+   mark(v,day,s);
+   if(fresh)celebrate();
+ },overview);
+}
+function practiceQuestion(label,title,q,retry,onAnswer,next){
+ panel(label,`<h1>${title}</h1><h2>${esc(q.question)}</h2>
+ ${typed(q)?answerField(q):`<div class="choices">${q.choices.map((choice,i)=>`<button><b>${'ABCD'[i]}</b>${esc(choice)}</button>`).join('')}</div>`}
+ <div id="explain" aria-live="polite" hidden></div><button class="primary" id="next" hidden>继续 →</button>`);
+ const input=$('#answer'),options=[...root.querySelectorAll('.choices button')],info=$('#explain');
+ let answered=false, tries=0;
+ function submit(answer,button){
+   if(answered||answer==='')return;
+   const {ok,feedback}=evaluate(q,answer);
+   tries++;
+   onAnswer(ok);
+   answered=ok||!retry;
+   if(button){button.className=ok?'yes':'no';button.disabled=true}
+   info.hidden=false;
+   info.className=ok?'comment':'help';
+   info.textContent=ok?q.lesson:(retry?(feedback||q.lesson)+'　试着用上这条线索。':q.lesson+'　这道题的奖励机会已用完。');
+   if(!answered&&input&&tries>=2)info.append('　可以照着示范再写一次：'+(q.pinyin?.join(' ')??q.fill[0]));
+   if(!answered){input?.select();return}
+   if(input){input.disabled=true;$('#check').disabled=true}
+   options.forEach(option=>option.disabled=true);
+   $('#next').hidden=false;
+   $('#next').onclick=next;
+ }
+ if(input)input.form.onsubmit=event=>{event.preventDefault();submit(input.value.trim())};
+ else options.forEach((button,i)=>button.onclick=()=>submit(i,button));
+}
+function rewardCard(){
+ const record=rewardRecord(book,day);
+ const total=dateReward(book,todayStr());
+ if(!record&&count(day)===3)return `<section class="holiday-reward"><b>历史打卡已保留</b><p>今日 ${total} / ${holidayMinutes.max} 分钟 · 奖励时间从新版开始记录。</p></section>`;
+ const breakdown=record?rewardBreakdown(record):null;
+ const subjectMedals=names.map((name,s)=>name+' '+({gold:'金章',silver:'银章'}[subjectMedal(record,s)]||(completed(day,s)?'已打卡':'待完成')));
+ const date=record&&rewardDate(record);
+ const daily=dateBreakdown(book,todayStr());
+ const canBonus=date===todayStr();
+ return `<section class="holiday-reward">
+ <div class="row"><h2>假期时间奖励</h2><strong>今日 ${total} / ${holidayMinutes.max} 分钟</strong></div>
+ <p>${subjectMedals.join(' · ')}</p>
+ ${breakdown?`<p>${date?esc(date)+' 本关结算':'完成三科后结算'} · 基础 ${breakdown.base} · 勋章 ${breakdown.badges} · 全金 ${breakdown.sweep} · 加练 ${breakdown.review+breakdown.extra} · 扣时 ${breakdown.penalty} 分钟</p>`:''}
+ ${canBonus?`<div class="row"><button data-bonus="review" ${daily.review>=holidayMinutes.review?'disabled':''}>错题攻克　${Math.min(daily.review,holidayMinutes.review)} / ${holidayMinutes.review} 分钟</button>
+ <button data-bonus="extra" ${daily.extraAttempts>=holidayMinutes.extra?'disabled':''}>额外答题　${Math.min(daily.extraAttempts,holidayMinutes.extra)} / ${holidayMinutes.extra} 题</button></div>`:''}
+ <details><summary>奖励怎么算</summary><p>三科打卡 +${holidayMinutes.base} 分钟，每科首次全对金章 +${holidayMinutes.gold}，达标银章 +${holidayMinutes.silver}，三科全金再 +${holidayMinutes.allGold}。每道正式题首次答错扣 ${holidayMinutes.penalty} 分钟，补题答错只订正。口述暂未点评可先打卡，按达标结算。当天选做错题攻克和额外答题，各最多 +${holidayMinutes.review} 分钟。</p></details>
+ </section>`;
+}
+function openBonus(mode){
+ const record=rewardRecord(book,day),date=todayStr();
+ if(!record||rewardDate(record)!==date)return overview();
+ const daily=dateBreakdown(book,date);
+ const capped=mode==='review'?daily.review>=holidayMinutes.review:daily.extraAttempts>=holidayMinutes.extra;
+ const answers=record[mode]??={};
+ const priority=Object.keys(record.misses).map(Number).sort((a,b)=>Object.keys(record.misses[b]).length-Object.keys(record.misses[a]).length||a-b);
+ if(mode==='review')record.reviewOrder??=priority.join(',');
+ const questions=bonusQuestions(day,mode,mode==='review'&&record.reviewOrder?record.reviewOrder.split(',').map(Number):[]);
+ const i=questions.findIndex((_,index)=>!answers[index]);
+ if(capped||i<0){
+   const summary=rewardBreakdown(record),review=mode==='review';
+   panel('假期时间奖励',`<h1>${review?'错题攻克完成':'额外答题完成'}</h1>
+   <p>这轮获得 ${review?summary.review:summary.extra} 分钟。今日合计 ${dateReward(book,date)} 分钟。</p>
+   <button class="primary" id="reward-finish">回营地</button>`);
+   $('#reward-finish').onclick=overview;
+   return;
+ }
+ const {q,subject}=questions[i];
+ practiceQuestion(names[subject]+' · 假期加练',`${mode==='review'?'错题攻克':'额外答题'} · ${i+1} / ${questions.length}`,q,mode==='review',ok=>{
+   if(todayStr()!==date||(mode==='review'&&!ok))return;
+   answers[i]??=ok?'right':'used';saveState();
+ },()=>openBonus(mode));
 }
 function movie(v,label,finish){
  panel(label,`<h1>雪燕号的返航任务</h1><video preload="metadata" playsinline disablepictureinpicture poster="rescue.jpg" src="https://s1.j.cn/upload/1797929135355-2wj2rbza.mp4"></video>
@@ -309,8 +433,8 @@ function feedback(result){
  <div class="criteria">${result.items.map(i=>`<div>${i.met?'✓ ':'再想想　'}${esc(i.why)}</div>`).join('')}</div>
  <div class="comment">${esc(result.next)}</div>`;
 }
-function response(t,v,label){
-
+function response(t,v,label,route){
+ const d=day,s=names.findIndex(name=>label.startsWith(name));
  panel(label,`<div class="mentor"><img src="./lantern.png" alt=""><div><small>讲给雪团听</small><h1>${t.title}</h1></div></div>
  ${t.film?'<button id="again">↻ 重看短片</button>':''}
  ${t.checks?'<div class="row"><span class="tag">换个例子，自己讲</span><button id="explain-again">回看示范</button></div>':''}
@@ -327,8 +451,13 @@ function response(t,v,label){
  <div class="row"><button id="finish">回营地</button><span id="connection" class="muted"></span></div>`);
  const input=$('textarea'),submit=$('#submit'),mic=$('#mic'),notice=$('#notice'),result=$('#result'),connection=$('#connection');
  const stop=speakToText(input,mic,notice,t.language||'zh-CN');
+ const finishWithoutGrade=()=>{
+   const fresh=!completed(d,s);
+   mark(v,d,s);
+   if(fresh)celebrate();
+ };
  if(t.checks)$('#explain-again').onclick=()=>{v.hint=true;saveState();openFocus(true,t)};
- if(t.film)$('#again').onclick=()=>movie(v,label,()=>response(t,v,label));
+ if(t.film)$('#again').onclick=()=>movie(v,label,()=>response(t,v,label,route));
  $('#finish').onclick=overview;
  $('#hint').ontoggle=e=>{if(e.target.open){v.hint=true;saveState()}};
  input.oninput=()=>{v.draft=input.value;saveState()};
@@ -341,9 +470,16 @@ function response(t,v,label){
    const last=v.reviews?.at(-1);
    notice.textContent=waiting?'已保存你的回答，可以先去学另一科。':v.pending?(failure||'已保存原话，启用 AI 后可补评。'):v.done?'已打卡。看过反馈后可以补充理由。':'可直接输入，也可以用 Win + H 听写。';
    result.innerHTML=last?`<div class="material">上次提交　${esc(last.answer)}</div>${feedback(last)}`:'';
+   if(v.needsOralMakeup&&!completed(d,s)){
+     submit.disabled=true;
+     notice.textContent='首次回答还缺一个或多个要点，扣 1 分钟。先听点评，再完成同类补题。';
+     const retry=document.createElement('button');retry.textContent='完成同类补题 →';
+     retry.onclick=()=>finishOralMakeup(t,v,label,s);
+     result.append(retry);
+   }
    if(v.pending&&!v.done&&!waiting){
      const skip=document.createElement('button');skip.textContent='先保存打卡，稍后补评';
-     skip.onclick=()=>{mark(v);overview()};
+     skip.onclick=()=>{finishWithoutGrade();overview()};
      result.prepend(skip);
    }
  }
@@ -356,19 +492,25 @@ function response(t,v,label){
    if(!answer){notice.textContent='先用自己的话说一说，再提交。';return}
    failure='';
    if(!configured()){
-     const fresh=!completed(day,names.findIndex(n=>label.startsWith(n)));
-     stop();v.draft=answer;v.pending=true;mark(v);update();
-     if(fresh)celebrate();
+     stop();v.draft=answer;v.pending=true;finishWithoutGrade();update();
      return;
    }
    const assisted=!!v.hint;
    stop();v.draft=answer;v.pending=true;saveState();active.add(v);update();
    try{
      const review=await assess(t,answer);
+     const firstReview=!v.reviews?.length;
      (v.reviews??=[]).push({...review,answer,hint:assisted,date:todayStr()});
-     const fresh=result.isConnected&&!completed(day,names.findIndex(n=>label.startsWith(n)));
-     v.pending=false;mark(v);
-     if(fresh)celebrate();
+     const fresh=!completed(d,s);
+     v.pending=false;
+     if(fresh&&firstReview&&review.score<3){
+       recordMiss(startReward(d),s,'oral',route);
+       v.needsOralMakeup=true;
+       saveState();
+     }else{
+       mark(v,d,s,firstReview&&review.score===3&&!assisted);
+       if(fresh&&result.isConnected)celebrate();
+     }
    }catch(error){
      failure=(/^(无法连接|点评请求未成功)/.test(error.message)?error.message:'未收到完整点评。')+'已保存回答，可以稍后补评。';
      saveState();
@@ -393,10 +535,14 @@ function maskDemo(t){
  <button id="cover" aria-pressed="false">遮住补充部分</button></div>`;
 }
 function openFocus(replay=false,t=focus[day]){
+ const route=requiredRoute(day,t.subject);
+ if(route&&!route.startsWith('focus-'))return openTask(t.subject);
+ if(route)t=route===lessonId(day)?focus[day]:previousFocus[day];
  if(labGate(t.subject,()=>openFocus(replay,t)))return;
- const v=book[t===focus[day]?lessonId(day):'focus-'+day]??={answers:[]};
+ const key=t===focus[day]?lessonId(day):'focus-'+day;
+ const v=book[key]??={answers:[]};
  const label=names[t.subject]+'　/　第 '+(day+1)+' 天　·　'+t.skill;
- const showOral=()=>response(t,v,label);
+ const showOral=()=>response(t,v,label,key);
  if(!replay&&v.ready)return showOral();
  function step(i){
    const q=t.checks[i];
@@ -541,7 +687,9 @@ function journal(){
    <button data-review="${d}-${s}" data-version="${version}" ${old?'data-old':''}>${old?'回到原版任务':'回到这次学习'}</button></details>`);
    }
  });
- panel('学习手记',`<h1>独立完成，还是听了提示？</h1>${spellingNotes()}<p>打卡记录学习过程。看同一专题隔几天能不能自己讲清楚，AI 点评仅供参考。</p>${entries.reverse().join('')||'<p>完成第一次学习后，这里会保留你的思路。</p>'}`);
+ const rewardDates=[...new Set(Object.values(book.holidayRewards??{}).map(rewardDate).filter(Boolean))].sort().reverse();
+ const rewardHistory=rewardDates.length?'<details><summary>假期奖励记录</summary>'+rewardDates.map(date=>'<p>'+esc(date)+'　'+dateReward(book,date)+' 分钟</p>').join('')+'</details>':'';
+ panel('学习手记',`<h1>独立完成，还是听了提示？</h1>${rewardHistory}${spellingNotes()}<p>打卡记录学习过程。看同一专题隔几天能不能自己讲清楚，AI 点评仅供参考。</p>${entries.reverse().join('')||'<p>完成第一次学习后，这里会保留你的思路。</p>'}`);
  root.querySelectorAll('[data-review],[data-lesson]').forEach(b=>{
    const [d,s]=(b.dataset.review??b.dataset.lesson).split('-').map(Number);
    if(!unlocked(d)){b.disabled=true;b.textContent='第 '+(d+1)+' 天尚未解锁'}
