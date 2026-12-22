@@ -254,7 +254,7 @@ function quiz(task,v,label,i){
  }else options.forEach((b,j)=>b.onclick=()=>submit(j,b));
 }
 function movie(v,label,finish){
- panel(label,`<h1>雪燕号的返航任务</h1><video preload="metadata" playsinline disablepictureinpicture poster="rescue.jpg" src="rescue.mp4"></video>
+ panel(label,`<h1>雪燕号的返航任务</h1><video preload="metadata" playsinline disablepictureinpicture poster="rescue.jpg" src="https://s1.j.cn/upload/1797929135355-2wj2rbza.mp4"></video>
  <progress value="0" max="1"></progress><div class="row"><button class="primary" id="play">▶　播放短片</button><small id="status">约 76 秒　·　离开时自动暂停</small></div>
  <p>观察每一次电量变化，看完请你给下一班指挥员讲讲。</p>`);
  const film=$('video'),play=$('#play'),status=$('#status');
