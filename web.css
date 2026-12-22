@@ -9,8 +9,7 @@
 #model-check{color:#9c3814}
 #account-message{color:#185585;min-height:1.5em}
 #login button{margin-top:10px}
-header button.ai-settings,.hud button.ai-settings{padding:0;min-width:38px;min-height:38px;aspect-ratio:1;font-size:22px;line-height:1}
-header button.ai-settings{width:44px}
-.hud button.ai-settings{width:clamp(38px,4.1vw,57px)}
+.account-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+#popup .account-actions #account-ai-settings{width:40px;height:40px;padding:0;font-size:22px;line-height:1}
 .web-settings details{margin-top:16px}
 .storage-warning{position:fixed;z-index:999;inset:auto 0 0;background:#951f05;color:white;text-align:center;padding:6px}

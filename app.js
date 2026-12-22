@@ -3,9 +3,9 @@ import {taskKey as id,stepsFor,taskFor,editions,evaluate,firstRight,typed} from 
 import {workshops,kitName} from './workshop.js';
 import {subjects,names,phases} from './course.js';
 import {focus,previousFocus,lessonId} from './focus.js';
-import {expedition} from './game.js?v=family-settings-2';
-import {assess} from './grading.js?v=family-settings-2';
-import {loadState,saveState,todayStr,configured,settings,restoreAccount} from './web.js?v=family-settings-2';
+import {expedition} from './game.js?v=family-settings-3';
+import {assess} from './grading.js?v=family-settings-3';
+import {loadState,saveState,todayStr,configured,restoreAccount} from './web.js?v=family-settings-3';
 const book=loadState().winterCamp2026 ??= {};
 const $=s=>document.querySelector(s);
 const root=$('#root');
@@ -26,8 +26,6 @@ function visit(d,render){
 }
 function home(){screen('',false);game.map(day)}
 $('#explore').onclick=home;
-let refreshAssessment=()=>{};
-$('#header-ai-settings').onclick=()=>settings(()=>refreshAssessment());
 const lab=workshops(game.bot);
 // Day and subject share an assignment across the quiz, mini-lesson and saved editions.
 const labKey=(d,s)=>'lab-'+d+'-'+s;
@@ -352,8 +350,7 @@ function response(t,v,label){
  update();
  const changed=()=>{update();result.scrollIntoView({block:'nearest'})};
  vListeners.set(v,changed);
- refreshAssessment=update;
- cleanup=()=>{stop();vListeners.delete(v);refreshAssessment=()=>{}};
+ cleanup=()=>{stop();vListeners.delete(v)};
  submit.onclick=async()=>{
    const answer=input.value.trim();
    if(!answer){notice.textContent='先用自己的话说一说，再提交。';return}

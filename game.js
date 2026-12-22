@@ -1,4 +1,4 @@
-import {account,settings} from './web.js?v=family-settings-2';
+import {account} from './web.js?v=family-settings-3';
 import {landscape,worlds} from './landscape.js';
 import {names} from './course.js';
 import {independentlySolved} from './attempts.js';
@@ -166,7 +166,7 @@ export function expedition({book,save,completed,count,now,unlocked,lock,choose,e
  function map(d){
   selected=d;scenery(d);document.body.classList.add('exploring');sound();
   root.innerHTML=`<div class="hud"><div><button id="stars">${art('star')} ${progress()}</button><button id="world">第 ${world+1} 章　${worlds[world]} ﹀</button></div>
-   <div><button id="music" aria-label="背景音乐" aria-pressed="${!!state.sound}">♫</button><button id="jump">当前关</button><button id="history">手记</button><button class="ai-settings" id="map-ai-settings" type="button" aria-label="AI 点评设置" title="AI 点评设置">⚙</button></div></div>
+   <div><button id="music" aria-label="背景音乐" aria-pressed="${!!state.sound}">♫</button><button id="jump">当前关</button><button id="history">手记</button></div></div>
    <div class="title"><h1>雪境探险家</h1><b>寒假冒险　·　已点亮 ${wins()} / 28 天</b></div>
    <section id="deck" aria-label="左右切换天数">${level(d-1,-1)}${level(d+1,1)}${level(d,0)}
     <button class="arrow left" aria-label="上一天">‹</button><button class="arrow right" aria-label="下一天">›</button>
@@ -177,7 +177,6 @@ export function expedition({book,save,completed,count,now,unlocked,lock,choose,e
    <nav class="dock">${['探险地图',...names,'成就馆','背包'].map((label,i)=>`<button>${art(['compass',...subjectsArt,'medal','pack'][i])}${label}${i>0&&i<=3&&completed(d,i-1)?'<em>✓</em>':''}</button>`).join('')}</nav>
    <button class="leave" id="parent">账号管理</button>`;
   $('#parent').onclick=()=>account(()=>{if($('#deck'))choose(now())});
-  $('#map-ai-settings').onclick=()=>settings();
   $('#music').onclick=e=>{state.sound=!state.sound;save();sound();e.currentTarget.setAttribute('aria-pressed',String(state.sound))};
   $('#world').onclick=atlas;$('#stars').onclick=trophies;$('#jump').onclick=()=>go(now());$('#history').onclick=log;$('.buddy').onclick=bag;
   all('.dock button').forEach((b,i)=>b.onclick=[atlas,()=>openStudy(0),()=>openStudy(1),()=>openStudy(2),trophies,bag][i]);

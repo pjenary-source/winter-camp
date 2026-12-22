@@ -44,7 +44,7 @@ export async function restoreAccount(refresh){
 
 export function account(refresh=()=>{}){
  const modal=document.querySelector('#popup');
- modal.innerHTML=`<div class="row"><h2>账号管理</h2><button id="dismiss" aria-label="关闭">×</button></div>
+ modal.innerHTML=`<div class="row"><h2>账号管理</h2><div class="account-actions"><button id="account-ai-settings" type="button" aria-label="AI 点评设置" title="AI 点评设置">⚙</button><button id="dismiss" aria-label="关闭">×</button></div></div>
  <div class="web-settings">
  ${!syncAvailable?'<p>此版本暂未连接账号服务，学习进度保存在当前浏览器。</p>':
  !needsLogin()?`<p>${syncStatus()}</p><div class="row"><button class="primary" id="sync-now">立即同步</button><button id="logout">退出登录</button></div>`:
@@ -56,6 +56,7 @@ export function account(refresh=()=>{}){
  const el=id=>modal.querySelector('#'+id);
  const message=el('account-message');
  el('dismiss').onclick=()=>modal.close();
+ el('account-ai-settings').onclick=()=>settings(refresh);
  const run=async(action,after)=>{
    const buttons=[...modal.querySelectorAll('button:not(#dismiss)')];
    buttons.forEach(button=>button.disabled=true);
@@ -86,10 +87,10 @@ export function account(refresh=()=>{}){
  if(!modal.open)modal.showModal();
 }
 
-export function settings(refresh=()=>{}){
+function settings(refresh){
  const modal=document.querySelector('#popup');
  const cloud=signedIn();
- modal.innerHTML=`<div class="row"><h2>AI 点评设置</h2><button id="dismiss" aria-label="关闭">×</button></div>
+ modal.innerHTML=`<div class="row"><h2>AI 点评设置</h2><div class="account-actions"><button id="back-to-account" type="button">返回账号管理</button><button id="dismiss" aria-label="关闭">×</button></div></div>
  <div class="web-settings">
  <p id="model-status"></p>
  <label>Base URL<input id="base-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://api.openai.com/v1"></label>
@@ -113,6 +114,7 @@ export function settings(refresh=()=>{}){
    forget.hidden=!current;
  }
  el('dismiss').onclick=()=>modal.close();
+ el('back-to-account').onclick=()=>{secret.value='';account(refresh)};
  modal.addEventListener('close',()=>{secret.value=''},{once:true});
  base.oninput=()=>{
    secret.placeholder=base.value.trim()===(cloud?currentSettings()?.baseUrl:config?.baseUrl)?'留空保留原密钥':'请为该地址填写密钥';
@@ -159,7 +161,7 @@ export function settings(refresh=()=>{}){
 export async function requestTextAssessment(messages){
  if(signedIn())return parseAssessment(await gradeShared(messages));
  const current=config;
- if(!current)throw Error('请在右上角填写 AI 点评设置。');
+ if(!current)throw Error('请在「账号管理」中填写 AI 点评设置。');
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),180000);
  try{
