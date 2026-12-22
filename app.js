@@ -3,9 +3,9 @@ import {taskKey as id,stepsFor,taskFor,editions,evaluate,firstRight,typed} from 
 import {workshops,kitName} from './workshop.js';
 import {subjects,names,phases} from './course.js';
 import {focus,previousFocus,lessonId} from './focus.js';
-import {expedition} from './game.js?v=family-sync-1';
-import {assess} from './grading.js?v=family-sync-1';
-import {loadState,saveState,todayStr,configured,settings,restoreAccount} from './web.js?v=family-sync-1';
+import {expedition} from './game.js?v=family-settings-2';
+import {assess} from './grading.js?v=family-settings-2';
+import {loadState,saveState,todayStr,configured,settings,restoreAccount} from './web.js?v=family-settings-2';
 const book=loadState().winterCamp2026 ??= {};
 const $=s=>document.querySelector(s);
 const root=$('#root');
@@ -26,6 +26,8 @@ function visit(d,render){
 }
 function home(){screen('',false);game.map(day)}
 $('#explore').onclick=home;
+let refreshAssessment=()=>{};
+$('#header-ai-settings').onclick=()=>settings(()=>refreshAssessment());
 const lab=workshops(game.bot);
 // Day and subject share an assignment across the quiz, mini-lesson and saved editions.
 const labKey=(d,s)=>'lab-'+d+'-'+s;
@@ -324,7 +326,7 @@ function response(t,v,label){
  <small>口述使用设备的语音服务。提交后，只把这道题、评分点和确认的文字交给家长配置的模型。请勿填写个人信息。</small>
  <div id="result" aria-live="polite"></div>
  <details id="hint"><summary>看一条提示</summary><p>${esc(t.lesson)}</p></details>
- <div class="row"><button id="finish">回营地</button><button id="connection"></button></div>`);
+ <div class="row"><button id="finish">回营地</button><span id="connection" class="muted"></span></div>`);
  const input=$('textarea'),submit=$('#submit'),mic=$('#mic'),notice=$('#notice'),result=$('#result'),connection=$('#connection');
  const stop=speakToText(input,mic,notice,t.language||'zh-CN');
  if(t.checks)$('#explain-again').onclick=()=>{v.hint=true;saveState();openFocus(true,t)};
@@ -333,11 +335,9 @@ function response(t,v,label){
  $('#hint').ontoggle=e=>{if(e.target.open){v.hint=true;saveState()}};
  input.oninput=()=>{v.draft=input.value;saveState()};
  let failure='';
- connection.onclick=()=>settings(update);
  function update(){
    const waiting=active.has(v);
-   connection.disabled=waiting;
-   connection.textContent=configured()?'家长设置 · AI 已启用':'家长设置 · 配置 AI';
+   connection.textContent=configured()?'AI 点评已启用':'AI 点评未启用';
    submit.disabled=mic.disabled=input.disabled=waiting;
    submit.textContent=waiting?'正在逐项阅读…':!configured()?'保存回答并打卡':v.pending?'重试 AI 点评':v.reviews?'补充后再点评':'确认文字，交给 AI 点评';
    const last=v.reviews?.at(-1);
@@ -352,7 +352,8 @@ function response(t,v,label){
  update();
  const changed=()=>{update();result.scrollIntoView({block:'nearest'})};
  vListeners.set(v,changed);
- cleanup=()=>{stop();vListeners.delete(v)};
+ refreshAssessment=update;
+ cleanup=()=>{stop();vListeners.delete(v);refreshAssessment=()=>{}};
  submit.onclick=async()=>{
    const answer=input.value.trim();
    if(!answer){notice.textContent='先用自己的话说一说，再提交。';return}

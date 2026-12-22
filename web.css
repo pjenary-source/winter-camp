@@ -8,6 +8,9 @@
 #model-status{color:#074ea2;font-weight:bold}
 #model-check{color:#9c3814}
 #account-message{color:#185585;min-height:1.5em}
-#open-account,#login button{margin-top:10px}
+#login button{margin-top:10px}
+header button.ai-settings,.hud button.ai-settings{padding:0;min-width:38px;min-height:38px;aspect-ratio:1;font-size:22px;line-height:1}
+header button.ai-settings{width:44px}
+.hud button.ai-settings{width:clamp(38px,4.1vw,57px)}
 .web-settings details{margin-top:16px}
 .storage-warning{position:fixed;z-index:999;inset:auto 0 0;background:#951f05;color:white;text-align:center;padding:6px}

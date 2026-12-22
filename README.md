@@ -10,7 +10,7 @@
 
 ## 家长设置
 
-在探险地图点「家长设置」，或从口述题下方打开设置。填写 HTTPS Base URL 和 API Key。地址通常以 /v1 结尾，也支持完整的 /chat/completions 地址。请使用可信服务，确认它支持 OpenAI 兼容的 Chat Completions、模型 `gpt-6.2-sol`、`reasoning_effort=high`，并允许来自该网页的浏览器跨域请求，包括 Authorization、Content-Type 及 OPTIONS 预检。
+在探险地图点「账号管理」登录家庭账号。点网页右上角的齿轮打开「AI 点评设置」，填写 HTTPS Base URL 和 API Key。地址通常以 /v1 结尾，也支持完整的 /chat/completions 地址。模型服务需支持 OpenAI 兼容的 Chat Completions、模型 `gpt-6.2-sol` 和 `reasoning_effort=high`。登录后设置随账号同步。
 
 - 保存设置不会发起请求。只有主动提交 AI 点评才会向所填服务发送本题材料、问题、评分点与回答。语音输入可能使用浏览器或操作系统的语音服务。请避免填写身份信息。
 - 不要把密钥写入网页或提交到 GitHub。静态网页没有服务端保密能力。默认刷新后需重新填写。可选的「在此设备记住」会将密钥明文写入浏览器本地存储，同一域名下的其他网页可能读取，包括同一 GitHub Pages 账号下的其他项目。仅在可信设备和可信站点使用专用限额密钥。清除配置不会删除学习进度。

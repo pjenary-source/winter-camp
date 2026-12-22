@@ -44,9 +44,10 @@ export async function restoreAccount(refresh){
 
 export function account(refresh=()=>{}){
  const modal=document.querySelector('#popup');
- modal.innerHTML=`<div class="row"><h2>家庭账号</h2><button id="dismiss" aria-label="关闭">×</button></div>
+ modal.innerHTML=`<div class="row"><h2>账号管理</h2><button id="dismiss" aria-label="关闭">×</button></div>
  <div class="web-settings">
- ${!needsLogin()?`<p>${syncStatus()}</p><div class="row"><button class="primary" id="sync-now">立即同步</button><button id="logout">退出登录</button></div>`:
+ ${!syncAvailable?'<p>此版本暂未连接账号服务，学习进度保存在当前浏览器。</p>':
+ !needsLogin()?`<p>${syncStatus()}</p><div class="row"><button class="primary" id="sync-now">立即同步</button><button id="logout">退出登录</button></div>`:
  `<p>在各台设备使用同一个家庭账号，接续打卡和家长的 AI 设置。</p>
  <form id="login"><label>用户名<input id="family-user" autocomplete="username" required maxlength="120"></label>
  <label>密码<input id="family-password" type="password" autocomplete="current-password" required maxlength="256"></label>
@@ -63,6 +64,7 @@ export function account(refresh=()=>{}){
    catch(error){message.textContent=error.message}
    finally{buttons.forEach(button=>button.disabled=false)}
  };
+ if(!syncAvailable){if(!modal.open)modal.showModal();return}
  if(!needsLogin()){
    el('sync-now').onclick=()=>run(syncNow,()=>{message.textContent=syncStatus();refresh()});
    el('logout').onclick=()=>run(signOut,()=>{});
@@ -87,7 +89,7 @@ export function account(refresh=()=>{}){
 export function settings(refresh=()=>{}){
  const modal=document.querySelector('#popup');
  const cloud=signedIn();
- modal.innerHTML=`<div class="row"><h2>家长设置</h2><button id="dismiss" aria-label="关闭">×</button></div>
+ modal.innerHTML=`<div class="row"><h2>AI 点评设置</h2><button id="dismiss" aria-label="关闭">×</button></div>
  <div class="web-settings">
  <p id="model-status"></p>
  <label>Base URL<input id="base-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://api.openai.com/v1"></label>
@@ -95,7 +97,7 @@ export function settings(refresh=()=>{}){
  <p class="fixed-model">点评模型　${MODEL} · 高推理</p>
  ${cloud?'<small>保存后，同一家庭账号下的设备都能使用 AI 点评。密钥由同步服务保管。</small>':
  '<label class="remember"><input type="checkbox" id="remember">在此设备记住</label><small>勾选后，密钥保存在此浏览器。未勾选时刷新即清除。</small>'}
- ${syncAvailable?`<button id="open-account">${cloud?'家庭账号 · '+syncStatus():'登录家庭账号'}</button>`:''}
+ ${syncAvailable&&!cloud?'<small>想在各设备使用同一份 AI 设置，请先到「账号管理」登录。</small>':''}
  <p id="model-check" role="status"></p>
  <div class="row"><button id="enable" class="primary">保存设置</button><button id="forget">清除配置</button></div>
  <details><summary>如何使用 AI 点评？</summary>
@@ -111,7 +113,6 @@ export function settings(refresh=()=>{}){
    forget.hidden=!current;
  }
  el('dismiss').onclick=()=>modal.close();
- if(el('open-account'))el('open-account').onclick=()=>account(refresh);
  modal.addEventListener('close',()=>{secret.value=''},{once:true});
  base.oninput=()=>{
    secret.placeholder=base.value.trim()===(cloud?currentSettings()?.baseUrl:config?.baseUrl)?'留空保留原密钥':'请为该地址填写密钥';
@@ -158,7 +159,7 @@ export function settings(refresh=()=>{}){
 export async function requestTextAssessment(messages){
  if(signedIn())return parseAssessment(await gradeShared(messages));
  const current=config;
- if(!current)throw Error('请先填写家长设置。');
+ if(!current)throw Error('请在右上角填写 AI 点评设置。');
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),180000);
  try{
