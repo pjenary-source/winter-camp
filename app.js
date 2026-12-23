@@ -98,6 +98,26 @@ function previewMix(d,s,t,v){
  const bank=optionsFor(d,s);
  return schedule(d,s,t,v).map(i=>bank[i].skill).join(' · ');
 }
+const taskActions={
+ start:['开始挑战','<path fill="currentColor" stroke-width="2" d="M6 4L20 12 6 20Z"/>'],
+ resume:['继续挑战','<path d="m4 6 6 6-6 6m10-12 6 6-6 6"/>'],
+ review:['回顾挑战','<circle cx="12" cy="12" r="10" fill="#09815f" stroke="none"/><path stroke="white" stroke-width="2.6" d="m7 12 3.4 3.4L17 9"/>'],
+ lab:['先做实验','<path stroke-width="2.4" d="M8 3h8m-6 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8"/>'],
+ correct:['继续订正','<path stroke-width="2.6" d="M4 5v6h6M4 11a8 8 0 1 1 1 6"/>'],
+ grading:['正在点评…','<circle cx="12" cy="12" r="9" stroke-width="2.4"/><path stroke-width="2.4" d="M12 7v5l3 2"/>'],
+ pending:['继续点评','<path stroke-width="2.4" d="M4 4h16v13H9l-5 4ZM8 9h8m-8 4h4"/>']
+};
+function taskButton(s,v,due,done){
+ let state='start';
+ if(due)state='lab';
+ else if(requiredRoute(day,s))state='correct';
+ else if(active.has(v))state='grading';
+ else if(v.pending)state='pending';
+ else if(done)state='review';
+ else if(v.draft||v.attempts||v.time||v.writing||v.mix)state='resume';
+ const [label,icon]=taskActions[state];
+ return `<button data-task="${s}" data-state="${state}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">${icon}</svg>${label}</button>`;
+}
 function overview(){
  const week=Math.floor(day/7), total=days.filter(d=>count(d)===3).length;
  screen(`<div class="camp">
@@ -113,13 +133,12 @@ function overview(){
  const lesson=focus[day], guided=book[lessonId(day)]||{};
  const type=t.film?'3D 影片':!t.steps?'口述解答':t.steps[0].pinyin?'独立注音':t.steps[0].audio?'听力挑战':t.steps.some(q=>q.fill)?'独立填空':'互动挑战';
  const due=assigned(day,s);
- const action=due?'先做实验':requiredRoute(day,s)?'继续订正':active.has(v)?'正在点评…':v.pending?'继续点评':v.done?'回顾挑战':v.draft||v.attempts||v.time||v.writing||v.mix?'继续挑战':'开始挑战';
  const extra=lesson.subject===s?`<button class="alternate" data-focus>${art('lantern')}${guided.done?'回顾':guided.answers?'继续':'小课'} · ${lesson.title}</button>`:'';
  return `<section class="task t${s}">
   <div class="badge-scene">${art(icons[s],'subject-art')}<span class="tag">${names[s]}</span>${art('star',done?'earned':'unlit')}</div>
   <div class="mission-copy"><h2>${t.title}</h2><small>${due?'先做实验 · ':''}共 5 题 · ${type} ${covered(t)} 题</small>
     <div class="mix-list">${previewMix(day,s,t,v)}</div></div>
-  <button data-task="${s}">${action}　›</button>${extra}</section>`;
+  ${taskButton(s,v,due,done)}${extra}</section>`;
  }).join('')}</div>
  <div class="plan-note">每天每科 5 题 · 综合口述算 1 题 · 补题另计</div>
  ${guideHTML()}
