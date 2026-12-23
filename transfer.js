@@ -201,6 +201,26 @@ export function transferQuestion(day,subject,task,index=0){
 
 
 export const briefings={
+  reading:{
+    title:'雪站电台 · 等的是哪一刻',src:'https://s1.j.cn/upload/1797998824298-auro34lg.mp4',fallback:'reading.mp4',seconds:68,
+    prompt:'同一个动作，发生在报平安之前还是之后？',
+    check:choice('①名单还没贴出来，她已经擦了三回眼镜。②看见自己的名字后，她赶忙往下找同桌的名字。哪处最能支持她急盼公布结果？','②，她找得很急|①，名单还没出现就反复准备看|两处等的完全一样',1,'先找到公布这一刻，再用之前的动作说明她有多盼望。')
+  },
+  ratio:{
+    title:'雪站调饮台 · 两杯之间',src:'https://s1.j.cn/upload/1797998827659-e3nwvu62.mp4',fallback:'ratio.mp4',seconds:89,
+    prompt:'先认清瓶签前后顺序，再把两杯里的水调到一样多。',
+    check:choice('两杯茶的蜜与水分别是 1∶5 和 2∶5。如果用 30 克水，要让甜度严格介于两杯之间，蜜可以用多少？','6 克|12 克|9 克',2,'同样用 30 克水，两端是 6 克和 12 克。中间不包括这两端。')
+  },
+  tense:{
+    title:'巡航日志 · 谁来表示过去',src:'https://s1.j.cn/upload/1797998830502-23lmpufq.mp4',fallback:'tense.mp4',seconds:92,
+    prompt:'看懂时间之后，再分清动词怎样变、问句里谁表示过去。',
+    check:choice('Yesterday we ___ the door and ___ outside. Did you ___ us? (open, go, see)','opened, went, see|opened, goed, saw|open, went, saw',0,'昨天的两个动作并列，一个规则，一个不规则。Did 承担过去，see 用原形。')
+  },
+  trip:{
+    title:'周末小火车 · 三种出行说法',src:'https://s1.j.cn/upload/1797998833025-3jut69ev.mp4',fallback:'trip.mp4',seconds:71,
+    prompt:'目的地、一次活动、去做运动，说法有什么区别？',
+    check:choice('We went ___ the lake, went ___ a boat trip and then went ___.','on, to, swim|to, on, swimming|to, 不填, to swimming',1,'go to a place，go on a trip，go swimming。先看后面接的内容。')
+  },
   studio:{
     title:'雪站直播室 · 丢失的韵尾',src:'https://s1.j.cn/upload/1797992085108-31yp1uvq.mp4',fallback:'studio.mp4',seconds:66,
     prompt:'留意舌尖和舌根的位置。片尾要自己写出两个音节。',
@@ -218,9 +238,14 @@ export const briefings={
   },
 };
 
-import {gradePinyin} from './pinyin.js?v=winter-film-2';
+import {gradePinyin} from './pinyin.js?v=winter-five-1';
 export function briefingFor(day,subject,task,missed,attempts){
   if(subject===0&&missed.some(i=>task.steps[i].pinyin&&gradePinyin(task.steps[i],attempts?.[i]?.[0]).nasalMix))return 'studio';
+  if(subject===1&&day===4&&missed.some(i=>i<2))return 'ratio';
+  if(subject===2&&day===10&&missed.some(i=>i===2||(i===0&&/^going (a|the) /i.test(String(attempts[i][0])))))return 'trip';
+  if(subject===2&&missed.some(i=>({
+    0:{1:'win|winned',2:'won|winned'},1:{1:'open|openned'},4:{0:'sing|singed'},10:{3:'spend|spended'},16:{0:'play|plaied'},19:{2:'climb'}
+  }[day]?.[i]?.split('|').includes(String(attempts[i][0]).trim().toLowerCase()))))return 'tense';
   if(subject===1&&day===11&&missed.some(i=>i<2))return 'rail';
   if(subject===2&&missed.some(i=>{
     const pairs={5:{1:'sing',2:'is singing'},6:{0:'were|are',1:'was|is',2:'was|is'},8:{0:'is planning',2:'plan'},23:{2:'have'},27:{0:'was|is',1:'are|were',2:'visits'}};

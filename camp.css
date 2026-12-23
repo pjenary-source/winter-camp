@@ -291,3 +291,13 @@ progress{accent-color:#0ba2ed}
 .gold-line b{position:absolute;top:-4px;text-align:center;transform:translateX(-50%)}
 .gold-line b:before{content:"";display:block;width:10px;height:12px;border-radius:4px;background:#143e67;border:2px solid white}
 .gold-line b:nth-child(2){left:38.2%}.gold-line b:nth-child(3){left:61.8%}.gold-line b:last-child{left:100%}
+
+.mix-list{font-size:14px;line-height:1.5;margin:6px 4px 0;font-weight:650}
+.plan-note{text-align:center;padding:9px;color:#103d6e;background:#ffffffea;border-radius:16px;font-weight:bold}
+.camp .time-guide,.paper .time-guide{padding:14px 18px;border-radius:18px;color:#174274;background:#f6fcff;border:2px solid #b3e5ff;box-shadow:0 4px #4187b5;margin:14px 0 22px;text-align:left}
+.time-guide summary{cursor:pointer;font-weight:bold;line-height:1.5;color:#0c588f}
+.time-guide details,.paper .time-guide details{background:#fff;border:1px solid #c0dff0;padding:10px 14px;border-radius:14px;margin:8px 0}
+.time-guide details[open] summary{margin-bottom:10px;color:#086053}
+.time-guide b{color:#075997}
+.time-guide p{font-size:16px;line-height:1.6;margin:8px 0}
+@media(max-width:760px){.mix-list{font-size:12px;margin:4px 0}.plan-note{font-size:13px}.time-guide summary{font-size:15px}.time-guide p{font-size:15px}}
