@@ -61,5 +61,6 @@ export function gradePinyin(q,input){
   return hints&&Object.hasOwn(hints,actual[i])?hints[actual[i]]:clue(q.word[i],expected[i],actual[i]);
  }).join(' '):
   q.word+' · '+q.pinyin.join(' ')+'。'+q.lesson;
- return {ok:!wrong.length,wrong,feedback};
+ const nasalMix=wrong.some(i=>/ng?$/.test(expected[i])&&/ng?$/.test(actual[i])&&expected[i].replace(/ng?$/,'')===actual[i].replace(/ng?$/,''));
+ return {ok:!wrong.length,wrong,feedback,nasalMix};
 }

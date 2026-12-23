@@ -1,12 +1,13 @@
 import {worlds} from './landscape.js';
-import {taskKey as id,stepsFor,taskFor,editions,evaluate,firstRight,typed} from './attempts.js';
+import {taskKey as id,stepsFor,taskFor,editions,evaluate,firstRight,typed} from './attempts.js?v=winter-film-2';
 import {workshops,kitName} from './workshop.js';
 import {subjects,names,phases} from './course.js';
 import {focus,previousFocus,lessonId} from './focus.js';
 import {expedition} from './game.js?v=family-settings-3';
 import {assess} from './grading.js?v=family-settings-3';
 import {holidayMinutes, rewardRecord, beginReward, recordMiss, finishReward, rewardDate, subjectMedal, rewardBreakdown, dateBreakdown, dateReward} from './rewards.js';
-import {makeupQuestions, bonusQuestions} from './reward-practice.js';
+import {bonusQuestions} from './reward-practice.js?v=winter-film-2';
+import {briefings,briefingFor,transferQuestion} from './transfer.js?v=winter-film-2';
 import {loadState,saveState,todayStr,configured,restoreAccount} from './web.js?v=family-settings-3';
 const book=loadState().winterCamp2026 ??= {};
 const $=s=>document.querySelector(s);
@@ -81,7 +82,7 @@ function overview(){
  const lesson=focus[day], guided=book[lessonId(day)]||{};
  const type=t.film?'3D 影片':!t.steps?'口述解答':t.steps[0].pinyin?'独立注音':t.steps[0].audio?'听力挑战':t.steps.some(q=>q.fill)?'独立填空':'互动挑战';
  const due=assigned(day,s);
- const action=due?'先做实验':active.has(v)?'正在点评…':v.pending?'继续点评':v.done?'回顾挑战':v.draft||v.attempts||v.time||v.writing?'继续挑战':'开始挑战';
+ const action=due?'先做实验':requiredRoute(day,s)?'继续订正':active.has(v)?'正在点评…':v.pending?'继续点评':v.done?'回顾挑战':v.draft||v.attempts||v.time||v.writing?'继续挑战':'开始挑战';
  const extra=lesson.subject===s?`<button class="alternate" data-focus>${art('lantern')}${guided.done?'回顾':guided.answers?'继续':'小课'} · ${lesson.title}</button>`:'';
  return `<section class="task t${s}">
   <div class="badge-scene">${art(icons[s],'subject-art')}<span class="tag">${names[s]}</span>${art('star',done?'earned':'unlit')}</div>
@@ -129,7 +130,8 @@ function openTask(s,version){
  const label=names[s]+'　/　第 '+(day+1)+' 天　·　'+task.topic;
  if(task.steps){
    const step=state.done?0:state.step||0;
-   return step<stepsFor(task,state).length?quiz(task,state,label,step,key):finishQuiz(task,state,label,s);
+   if(step>=task.steps.length)return finishQuiz(task,state,label,s,key);
+   return quiz(task,state,label,step,key);
  }
  if(task.film&&!state.watched)return movie(state,label,()=>openTask(s,version));
  response(task,state,label,key);
@@ -265,8 +267,14 @@ function quiz(task,v,label,i,route){
      const pending=last?remainingMakeups(task,v,s):[];
      if(last&&!pending.length)completeQuiz(task,v,s);
      const next=$('#next');next.hidden=false;
-     next.textContent=last?(pending.length?'继续补题 →':'✓ 已打卡，回营地'):i+1===task.steps.length?'换个情境试试 →':'下一步 →';
-     next.onclick=()=>last?(pending.length?finishQuiz(task,v,label,s):overview()):quiz(task,v,label,i+1,route);
+     const leaveQuiz=last||i+1===task.steps.length;
+     const done=last&&!pending.length;
+     next.textContent=done?'✓ 已打卡，回营地':leaveQuiz?(requiredFilm(task,v,s)?'看讲解，再挑战 →':'继续补题 →'):'下一步 →';
+     next.onclick=()=>{
+       if(done)return overview();
+       if(leaveQuiz)return finishQuiz(task,v,label,s,route);
+       quiz(task,v,label,i+1,route);
+     };
      next.focus({preventScroll:true});
    }
    saveState();
@@ -277,9 +285,17 @@ function quiz(task,v,label,i,route){
    input.form.onsubmit=e=>{e.preventDefault();submit(input.value.trim())};
  }else options.forEach((b,j)=>b.onclick=()=>submit(j,b));
 }
+function missedSteps(task,v){
+ return task.steps.map((q,i)=>i).filter(i=>v.attempts?.[i]?.length&&!firstRight(v,task.steps[i],i));
+}
+function requiredFilm(task,v,s){
+ if(completed(day,s)||task!==subjects[s][day])return;
+ const name=briefingFor(day,s,task,missedSteps(task,v),v.attempts);
+ if(name&&!book['briefing-'+name]?.passed)return name;
+}
 function remainingMakeups(task,v,s){
  if(completed(day,s))return [];
- const missed=task.steps.map((q,i)=>i).filter(i=>v.attempts?.[i]?.length&&!firstRight(v,task.steps[i],i));
+ const missed=missedSteps(task,v);
  // The existing answer-specific transfer question covers the first missed step.
  if(task.follow)missed.shift();
  return missed.filter(i=>!v.makeups?.[i]);
@@ -289,20 +305,31 @@ function completeQuiz(task,v,s){
  mark(v,day,s,task.steps.every((q,i)=>firstRight(v,q,i)));
  if(fresh)celebrate();
 }
-function finishQuiz(task,v,label,s){
+function finishQuiz(task,v,label,s,route){
+ const film=requiredFilm(task,v,s);
+ if(film){
+   const clip=briefings[film],state=book['briefing-'+film]??={};
+   const resume=()=>finishQuiz(task,v,label,s,route);
+   if(!state.watched)return movie(state,label,resume,clip);
+   return practiceQuestion(label,'看完了，换你判断',clip.check,true,ok=>{
+     if(ok){state.passed=todayStr();saveState()}
+   },resume);
+ }
+ if(task.follow&&v.step===task.steps.length&&stepsFor(task,v).length>v.step){
+   return quiz(task,v,label,v.step,route);
+ }
  const pending=remainingMakeups(task,v,s);
  if(!pending.length){completeQuiz(task,v,s);return overview()}
- const i=pending[0],questions=makeupQuestions(day,s,task);
- practiceQuestion(label,'同类补题',questions[(day+i)%questions.length],true,ok=>{
+ const i=pending[0],q=transferQuestion(day,s,task,i);
+ practiceQuestion(label,'同类补题',q,true,ok=>{
    if(!ok)return;
    (v.makeups??={})[i]=true;
    if(remainingMakeups(task,v,s).length)saveState();
    else completeQuiz(task,v,s);
- },()=>completed(day,s)?overview():finishQuiz(task,v,label,s));
+ },()=>completed(day,s)?overview():finishQuiz(task,v,label,s,route));
 }
 function finishOralMakeup(t,v,label,s){
- const questions=makeupQuestions(day,s,t);
- practiceQuestion(label,'换个情境，巩固这个知识点',questions[day%questions.length],true,ok=>{
+ practiceQuestion(label,'换个情境，巩固这个知识点',transferQuestion(day,s,t),true,ok=>{
    if(!ok)return;
    const fresh=!completed(day,s);
    mark(v,day,s);
@@ -324,7 +351,7 @@ function practiceQuestion(label,title,q,retry,onAnswer,next){
    if(button){button.className=ok?'yes':'no';button.disabled=true}
    info.hidden=false;
    info.className=ok?'comment':'help';
-   info.textContent=ok?q.lesson:(retry?(feedback||q.lesson)+'　试着用上这条线索。':q.lesson+'　这道题的奖励机会已用完。');
+   info.textContent=ok?q.lesson:(retry?((q.pinyin?feedback:q.hint||q.lesson)+'　试着用上这条线索。'):q.lesson+'　这道题的奖励机会已用完。');
    if(!answered&&input&&tries>=2)info.append('　可以照着示范再写一次：'+(q.pinyin?.join(' ')??q.fill[0]));
    if(!answered){input?.select();return}
    if(input){input.disabled=true;$('#check').disabled=true}
@@ -360,8 +387,8 @@ function openBonus(mode){
  const capped=mode==='review'?daily.review>=holidayMinutes.review:daily.extraAttempts>=holidayMinutes.extra;
  const answers=record[mode]??={};
  const priority=Object.keys(record.misses).map(Number).sort((a,b)=>Object.keys(record.misses[b]).length-Object.keys(record.misses[a]).length||a-b);
- if(mode==='review')record.reviewOrder??=priority.join(',');
- const questions=bonusQuestions(day,mode,mode==='review'&&record.reviewOrder?record.reviewOrder.split(',').map(Number):[]);
+ record.reviewOrder??=priority.join(',');
+ const questions=bonusQuestions(day,mode,record.reviewOrder?record.reviewOrder.split(',').map(Number):[]);
  const i=questions.findIndex((_,index)=>!answers[index]);
  if(capped||i<0){
    const summary=rewardBreakdown(record),review=mode==='review';
@@ -377,15 +404,19 @@ function openBonus(mode){
    answers[i]??=ok?'right':'used';saveState();
  },()=>openBonus(mode));
 }
-function movie(v,label,finish){
- panel(label,`<h1>雪燕号的返航任务</h1><video preload="metadata" playsinline disablepictureinpicture poster="rescue.jpg" src="https://s1.j.cn/upload/1797929135355-2wj2rbza.mp4"></video>
- <progress value="0" max="1"></progress><div class="row"><button class="primary" id="play">▶　播放短片</button><small id="status">约 76 秒　·　离开时自动暂停</small></div>
- <p>观察每一次电量变化，看完请你给下一班指挥员讲讲。</p>`);
+function movie(v,label,finish,clip){
+ panel(label,`<h1>${clip?.title??'雪燕号的返航任务'}</h1>
+ <video preload="metadata" playsinline disablepictureinpicture ${clip?'src="'+clip.src+'"':'poster="rescue.jpg?v=winter-film-2" src="https://s1.j.cn/upload/1797992082947-z4pm3iqg.mp4"'}></video>
+ <progress value="0" max="1"></progress><div class="row"><button class="primary" id="play">▶　播放短片</button><small id="status">约 ${clip?.seconds??77} 秒　·　离开时自动暂停</small></div>
+ <p>${clip?.prompt??'观察每一次电量变化，看完请你给下一班指挥员讲讲。'}</p>`);
  const film=$('video'),play=$('#play'),status=$('#status');
  let limit=v.time||0;
- film.onloadedmetadata=()=>{if(limit&&limit<film.duration)film.currentTime=limit};
+ film.onloadedmetadata=()=>{
+   if(limit)film.currentTime=Math.min(limit,Math.max(0,film.duration-.4));
+   if(limit)play.textContent='▶　继续观看';
+ };
  film.oncontextmenu=e=>e.preventDefault();
- film.onseeking=()=>{if(film.currentTime>limit+.25)film.currentTime=limit};
+ film.onseeking=()=>{if(film.currentTime>limit+.05)film.currentTime=limit};
  film.onratechange=()=>{if(film.playbackRate!==1)film.playbackRate=1};
  film.ontimeupdate=()=>{
    if(film.seeking||!film.duration)return;
@@ -395,12 +426,33 @@ function movie(v,label,finish){
  };
  film.onplay=()=>play.textContent='Ⅱ　暂停';
  film.onpause=()=>{play.textContent='▶　继续观看';if(!v.watched){v.time=limit;saveState()}};
- film.onended=()=>{v.watched=true;delete v.time;saveState();finish()};
- film.onerror=()=>status.textContent='短片加载失败，请刷新重试。';
- play.onclick=()=>film.paused?film.play().catch(()=>status.textContent='请点击播放重试'):film.pause();
+ film.onended=()=>{
+   if(limit<film.duration-.5){film.currentTime=limit;return}
+   v.watched=true;delete v.time;saveState();finish();
+ };
+ film.onerror=()=>{
+   const fallback=clip?.fallback??(!clip?'rescue.mp4?v=winter-film-2':null);
+   if(fallback&&film.getAttribute('src')!==fallback){
+     film.src=fallback;status.textContent='已切换备用线路，请继续播放。';return;
+   }
+   status.textContent='短片加载失败，点击重试。';play.textContent='重试';
+ };
+ play.onclick=()=>{
+   if(film.error)film.load();
+   if(film.paused)film.play().catch(()=>status.textContent='请点击播放重试');
+   else film.pause();
+ };
  const pause=()=>film.pause();
+ const hide=()=>{if(document.hidden)pause()};
+ document.addEventListener('visibilitychange',hide);
  window.addEventListener('blur',pause);
- cleanup=()=>{window.removeEventListener('blur',pause);pause();film.ontimeupdate=film.onended=null};
+ cleanup=()=>{
+   document.removeEventListener('visibilitychange',hide);
+   window.removeEventListener('blur',pause);
+   if(!v.watched){v.time=limit;saveState()}
+   film.onpause=film.onplay=film.onloadedmetadata=film.onerror=film.ontimeupdate=film.onended=null;
+   pause();
+ };
 }
 function speakToText(input,mic,notice,lang) {
  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
