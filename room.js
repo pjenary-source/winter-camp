@@ -1,3 +1,4 @@
+import {icon} from './media.js';
 import * as T from './three.module.js';
 export function room(box,hint,bot,finish){
  const places=[
@@ -42,7 +43,7 @@ export function room(box,hint,bot,finish){
   renderer.render(scene,cam);
  }catch{
    renderer?.dispose();renderer=null;
-   stage.innerHTML='<div class="crate red"></div><div class="crate blue"></div><img src="./'+bot+'.png" alt="雪团">';
+   stage.innerHTML='<div class="crate red"></div><div class="crate blue"></div><img src="'+icon(bot)+'" alt="雪团">';
  }
  function move([,,x,y,z]){
    if(!renderer){

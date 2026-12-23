@@ -1,3 +1,4 @@
+import {icon} from './media.js';
 import {gradePinyin} from './pinyin.js';
 // Free play has no callback. Assigned rounds report success only after the specified action.
 const $=s=>document.querySelector(s);
@@ -11,7 +12,7 @@ export function workshops(bot){
  dialog.addEventListener('close',()=>stop());
  function launch(index,day,pass){
    stop();stop=()=>{};
-   dialog.innerHTML=`<div class="row"><h2><img src="./${sets[index][1]}.png" alt="">${sets[index][0]}</h2><button id="dismiss" aria-label="关闭">×</button></div><div id="bench"></div><p role="status" id="feedback">试一试，练习不影响打卡。</p>`;
+   dialog.innerHTML=`<div class="row"><h2><img src="${icon(sets[index][1])}" alt="">${sets[index][0]}</h2><button id="dismiss" aria-label="关闭">×</button></div><div id="bench"></div><p role="status" id="feedback">试一试，练习不影响打卡。</p>`;
    $('#dismiss').onclick=()=>dialog.close();
    dialog.showModal();
    const bench=$('#bench'),hint=$('#feedback');
@@ -41,7 +42,7 @@ export function workshops(bot){
      });
    }
  }
- return {launch,bar:()=>'<div class="lab-bar">'+sets.map(([title,img],i)=>`<button data-kit="${i}"><img src="./${img}.png" alt="">${title}</button>`).join('')+'</div>'};
+ return {launch,bar:()=>'<div class="lab-bar">'+sets.map(([title,img],i)=>`<button data-kit="${i}"><img src="${icon(img)}" alt="">${title}</button>`).join('')+'</div>'};
 }
 function proof(box,hint,finish){
  const clues=['① 出发前，老周蹲在路口，把一根根竹竿扎进雪里。','② 我笑他白费力气，脚下的石阶分明清清楚楚。','③ “明天还有人来。”他把最后一根竹竿上的红布条又系紧了些。','④ 夜里，风把窗框摇得直响。','⑤ 清早推开门，昨日那条路竟不见了，只有一串红点浮在白茫茫的山坡上。','⑥ 我找出自己的红围巾，剪成了几条。'];
@@ -71,7 +72,7 @@ function supplies(box,hint,finish){
    let stage=0;
    const draw=()=>{
      box.innerHTML='<h3>12 箱物资，已送出灰色的 4 箱。</h3><p>点选要平均分的所有箱子，然后分成两份。</p><div class="supply">'+
-       Array.from({length:12},(_,i)=>'<button aria-label="第'+(i+1)+'箱" aria-pressed="false" class="crate-pick"><img alt="" class="'+(i<4?'lost':'')+'" src="./pack.png"></button>').join('')+
+       Array.from({length:12},(_,i)=>'<button aria-label="第'+(i+1)+'箱" aria-pressed="false" class="crate-pick"><img alt="" class="'+(i<4?'lost':'')+'" src="'+icon('pack')+'"></button>').join('')+
        '</div><div class="row"><button id="choose-rest">选余下的箱子</button><button id="choose-all">全选</button><button id="halve" class="primary">平均分</button></div>';
      const boxes=[...box.querySelectorAll('.crate-pick')];
      const pick=(b,value)=>b.setAttribute('aria-pressed',String(value));
@@ -100,7 +101,7 @@ function supplies(box,hint,finish){
    const part=(total?12:12-delivered)/2;
    box.innerHTML=`<h3>12 箱物资，先送出 ${delivered} 箱</h3><div class="row"><button id="less" ${delivered===0?'disabled':''}>少送 2 箱</button><button id="more" ${delivered===6?'disabled':''}>多送 2 箱</button></div>
    <p>再给山顶救援队送哪一半？</p><div class="row"><button id="all" aria-pressed="${total}">原来的一半</button><button id="rest" aria-pressed="${!total}">余下的一半</button></div>
-   <div class="supply">${Array.from({length:12},(_,i)=>`<img alt="${i<delivered?'已送出':i<delivered+part?'救援队':'仓库'}" src="./pack.png" class="${i<delivered?'lost':i<delivered+part?'sent':''}">`).join('')}</div>`;
+   <div class="supply">${Array.from({length:12},(_,i)=>`<img alt="${i<delivered?'已送出':i<delivered+part?'救援队':'仓库'}" src="${icon('pack')}" class="${i<delivered?'lost':i<delivered+part?'sent':''}">`).join('')}</div>`;
    hint.textContent='灰色已送出。金框内送往山顶，'+(total?'12':'(12 − '+delivered+')')+' ÷ 2 = '+part+' 箱。仓库还剩 '+(12-delivered-part)+' 箱。';
    $('#more').onclick=()=>{delivered+=2;draw()};$('#less').onclick=()=>{delivered-=2;draw()};
    $('#all').onclick=()=>{total=true;draw()};$('#rest').onclick=()=>{total=false;draw()};

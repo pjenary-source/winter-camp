@@ -1,0 +1,127 @@
+/* The summit is drawn by the same scenery pass used by the arena. */
+#quest{isolation:isolate;outline:none;--gold:#ffde97;--deep:#061327;--bright:#9ef9ff}
+.q-scene{position:absolute;inset:0;display:grid;isolation:isolate;overflow:hidden;background:#081528;line-height:1.48;text-align:center}
+.q-ridge,.q-mist,.q-stars{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-3}
+.q-mist{z-index:-2;background:radial-gradient(ellipse at 50% 38%,#56e4fd50,transparent 55%),linear-gradient(#071a39bd,#0b224989 42%,#03142ef5 95%)}
+.q-intro .q-mist{background:radial-gradient(ellipse at 50% 36%,#fb6d9f54,#220e35bb 60%,#060b24)}
+.q-stars{z-index:-1}
+.q-stars i{position:absolute;bottom:-10%;left:var(--x);background:#fff4c2;box-shadow:0 0 9px 2px #ffc66780;border-radius:50%;width:var(--size);height:var(--size);animation:q-dust var(--speed) linear infinite var(--delay)}
+@keyframes q-dust{0%{translate:0 0;opacity:0}44%{opacity:1}100%{translate:-6vw -110dvh;opacity:0}}
+.q-bar,.q-actions{display:flex;align-items:center;justify-content:center;gap:14px}
+.q-bar{position:absolute;inset:0 0 auto;z-index:3;justify-content:space-between;padding:clamp(10px,3vh,28px) max(3vw,12px);color:#fff0c3;font-size:clamp(13px,2.2vh,20px);font-weight:700;text-shadow:0 1px 6px #081428;background:linear-gradient(#020d2191,transparent)}
+.q-scene button{display:inline-flex;align-items:center;justify-content:center;gap:.5em;padding:.56em 1.3em;line-height:1.42;color:#eff6ff;background:linear-gradient(#1a4765,#0b213f);border:1px solid #9acce7;border-radius:36px;box-shadow:0 4px 0 #05132d8c,inset 0 1px 3px #cef6ff40;touch-action:manipulation;white-space:nowrap}
+.q-scene button:active{transform:translateY(2px)}
+.q-scene button.q-primary{min-width:8em;color:#632400;background:linear-gradient(#fff3c3 0%,#ffd269 38%,#ffa625);border:2px solid #ffeabb;box-shadow:0 4px 0 #a64a12,0 6px 20px #ffc67055,inset 0 0 0 1px #e79215}
+.q-bar button{font-size:14px}
+.q-script,.q-message{position:absolute;left:50%;translate:-50% 0;bottom:max(4vh,env(safe-area-inset-bottom));width:min(92vw,760px);padding:clamp(14px,2.7vh,30px) 4vw;background:linear-gradient(140deg,#103654e8,#071730f7 70%);border:1px solid #eac17eab;border-radius:24px;box-shadow:0 12px 56px #0207097d,inset 0 1px 0 #f6e0a359;backdrop-filter:blur(8px)}
+.q-script h2,.q-scene h1{font:700 clamp(26px,4.7vh,50px)/1.25 KaiTi,STKaiti,serif;color:var(--gold);margin:0;text-shadow:0 2px 8px #091937;letter-spacing:.08em}
+.q-script p,.q-message p{margin:.35em auto 0;font-size:clamp(17px,2.5vh,23px);text-wrap:balance}
+.q-script small,.q-instructions small{display:block;color:#b2d5f3;margin-top:6px}
+.q-actions{margin-top:min(2.2vh,19px);font-size:clamp(16px,2.24vh,21px)}
+.q-figure{position:absolute;top:8%;bottom:31%;left:0;right:0;display:grid;place-items:center;isolation:isolate}
+.q-figure:before,.q-figure:after{content:"";position:absolute;pointer-events:none;border-radius:50%;z-index:-1}
+.q-figure:before{bottom:5%;width:min(60vw,65vh);height:10%;background:radial-gradient(ellipse,#010411c9,transparent 73%);filter:blur(6px)}
+.q-figure:after{bottom:2%;width:min(80vw,77vh);height:16%;border:1px solid #f1d891af;box-shadow:0 0 17px #5efaff,0 0 9px 4px #47ffe8 inset;opacity:.66}
+.q-sigil{height:min(92%,78vw);aspect-ratio:1;border:1px solid #fff1b5ba;border-radius:50%;position:absolute;box-shadow:0 0 24px 2px #51d2ff8a,0 0 26px #47ffe8 inset;background:radial-gradient(circle,#6dffffa6,transparent 72%);z-index:-1;animation:q-turn 62s linear infinite}
+.q-sigil:before,.q-sigil:after{content:"";position:absolute;inset:4%;border:3px double #ffe1a4a8;border-radius:50%}
+.q-sigil:after{inset:13%;border:1px dashed #fff5beaa}
+.q-sigil i{position:absolute;left:49%;width:2%;top:1.5%;height:97%}
+.q-sigil i:before{content:"";display:block;width:100%;height:2.5%;transform:rotate(45deg);background:#f7eac4;box-shadow:0 0 10px #ffd120}
+.q-shadow .q-sigil,.q-shadow:after{filter:hue-rotate(116deg) saturate(1.5)}
+.q-beast{position:absolute;inset:0;animation:q-born .7s both}
+.q-beast img,.q-beast canvas{width:100%;height:100%;position:absolute;inset:0;object-fit:contain;filter:drop-shadow(0 12px 12px #06152ab5)}
+.q-beast img{padding:4vh 5vw}
+.q-shadow .q-beast img,.q-enemy img{filter:brightness(.33) sepia(1) saturate(6) hue-rotate(233deg) drop-shadow(0 0 15px #f478ff)}
+.q-beast canvas{cursor:grab;touch-action:none}
+.q-beast canvas:active{cursor:grabbing}
+.q-beast.q-ready img{visibility:hidden}
+@keyframes q-born{from{opacity:0;scale:.55;filter:brightness(3)}}
+@keyframes q-turn{to{rotate:1turn}}
+.q-vanish .q-sigil,.q-split .q-sigil{animation:q-flash 1s forwards}
+.q-vanish .q-beast img{animation:q-flash .85s forwards}
+@keyframes q-flash{65%{scale:.6;filter:brightness(3)}100%{opacity:0;scale:1.5;filter:brightness(8)}}
+.q-drop .q-figure{bottom:26%}
+#q-egg{position:absolute;width:min(62vw,42vh);height:73%;padding:0;box-shadow:none;border:0;background:none;animation:q-fall .88s both}
+#q-egg img{position:absolute;inset:0;object-fit:contain;width:100%;height:100%;filter:drop-shadow(0 2px 18px #aff)}
+@keyframes q-fall{0%{translate:0 -80%;opacity:0}60%{translate:0 8%}78%{translate:0 -6%}100%{translate:0 0}}
+.q-cracks{display:flex;justify-content:center;gap:10px;margin-top:15px}
+.q-cracks i{width:38px;height:6px;border-radius:5px;background:#658099}
+.q-cracks .q-lit{background:#ffdb84;box-shadow:0 0 10px #ffc763}
+.q-split #q-egg img{clip-path:polygon(0 0,50% 0,46% 34%,54% 47%,46% 53%,50% 100%,0 100%);--side:-1;animation:q-break .64s both}
+.q-split #q-egg img+img{clip-path:polygon(100% 0,50% 0,46% 34%,54% 47%,46% 53%,50% 100%,100% 100%);--side:1}
+@keyframes q-break{25%{filter:brightness(3)}100%{translate:calc(65% * var(--side)) 30%;rotate:calc(38deg * var(--side));opacity:0}}
+.q-select,.q-message{width:min(92vw,890px);align-self:center;justify-self:center}
+.q-select{position:absolute;top:10%;height:87%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:clamp(6px,1.4vh,15px)}
+.q-banner p{letter-spacing:.15em;text-shadow:0 1px 6px #091b3c;margin-bottom:4px}
+.q-selection .q-mist{background:linear-gradient(#071833ef,#183554a8 45%,#071831f7 78%)}
+.q-match{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;width:100%;height:min(31vh,300px);min-height:74px;align-items:center}
+.q-match>div{display:grid;grid-template-rows:1fr auto;height:100%;min-width:0;min-height:0}
+.q-match img{width:100%;min-height:0;height:100%;object-fit:contain;padding:5px}
+.q-match .q-ally img{scale:-1 1;filter:drop-shadow(0 4px 13px #7dffff80)}
+.q-match b{color:#e3ffff;text-shadow:0 2px 5px #030616;font-size:clamp(15px,2.7vh,24px)}
+.q-match .q-enemy b{color:#ffe5eb}
+.q-match i{font:900 clamp(23px,5vh,54px)/1.3 KaiTi,STKaiti,serif;color:#ffdd85;text-shadow:0 2px 6px #382546}
+.q-power{color:#e2efff}.q-power b{color:#ffdc83}
+.q-roster{position:relative;max-height:min(24vh,230px);overflow-y:auto;overscroll-behavior:contain;display:flex;justify-content:center;flex-wrap:wrap;gap:9px;width:100%;padding:5px 2px 8px;min-height:78px;scrollbar-color:#80b5dc #06173777}
+.q-roster button{display:grid;width:clamp(73px,11vh,110px);padding:4px 2px 6px;gap:1px;border-radius:14px;border:1px solid #76b2e070;font-size:14px;background:radial-gradient(ellipse at 50% 40%,#25597d,#0c203a)}
+.q-roster img{object-fit:contain;width:100%;height:clamp(42px,7vh,80px)}
+.q-roster button[aria-pressed=true]{border-color:#ffdf8a;color:#ffdf8a;box-shadow:0 0 0 2px #d79e40;background:radial-gradient(ellipse at 50% 40%,#845e27,#172435)}
+.q-select .q-actions{margin:0}
+.q-message{top:50%;bottom:auto;translate:-50% -50%}
+.q-message img{height:min(32vh,310px);max-width:100%;object-fit:contain}
+@media(max-width:640px){
+ .q-bar{gap:4px}.q-bar button{font-size:13px;padding:.54em .75em}
+ .q-script{padding:16px 12px;bottom:3.5vh}
+ .q-figure{bottom:34%}
+ .q-figure:after{bottom:14%}
+ .q-actions{gap:9px}.q-actions button{padding:9px 14px}
+ .q-instructions{font-size:14px;max-width:21em;text-wrap:balance}
+ .q-instructions small{display:none}
+ .q-match{height:25vh}
+ .q-roster button{max-width:20vw;font-size:13px}
+ .q-message .q-actions{flex-wrap:wrap}
+ .q-power{font-size:14px}
+}
+@media(max-height:570px) and (orientation:landscape){
+ .q-figure,.q-drop .q-figure{width:48%;bottom:6%;top:12%}
+ .q-script{width:46%;left:74%;top:55%;bottom:auto;translate:-50% -50%;padding:14px}
+ .q-script p,.q-actions{font-size:15px}
+ .q-actions button{padding:.4em .8em}
+ .q-bar{padding:6px 14px}
+ .q-select{top:16%;height:81%;display:grid;grid-template-columns:47% 50%;grid-template-rows:1fr auto auto auto;gap:6px 3%}
+ .q-match{grid-area:2/1/4/2;height:35vh}.q-roster{grid-area:1/2/3/3;max-height:34vh}
+ .q-banner{grid-area:1/1/2/2}.q-banner p,.q-instructions small{display:none}
+ .q-instructions{font-size:13px;grid-area:3/2}.q-actions{grid-area:4/2}
+ .q-power{grid-area:4/1;font-size:13px}
+ .q-message{padding:10px}.q-message img{height:20vh}.q-message p{font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){.q-scene *{animation-duration:.001s!important;animation-iteration-count:1!important}}
+
+.q-count{font-size:13px;color:#d0efff}
+.q-match b{white-space:nowrap;font-size:clamp(14px,min(4.6vw,2.7vh),24px)}
+.q-scene .q-script[hidden]{display:none}
+@media(max-height:570px) and (orientation:landscape){
+ .q-select{grid-template-rows:auto 1fr auto auto}
+ .q-count{grid-area:1/2}
+ .q-roster{grid-area:2/2}
+}
+@media(max-height:670px) and (orientation:portrait){
+ .q-match{height:21vh}
+ .q-select{gap:5px;top:12%;height:84%}
+ .q-instructions{font-size:12px}
+ .q-select .q-banner p{display:none}
+ .q-roster{padding-top:4px}
+ .q-scene .q-actions button{font-size:14px}
+}
+
+/* Seven constellation emblems orbit the guardian before converging. */
+.q-seals{height:min(86%,78vw);aspect-ratio:1;position:relative;display:grid;place-items:center}
+.q-seals>img{position:absolute;width:65%;height:63%;object-fit:contain;filter:brightness(.2) saturate(.5) drop-shadow(0 0 14px #a1faff)}
+.q-seals>div{position:absolute;translate:-50% -50%;width:21%;aspect-ratio:1;border-radius:50%;background:radial-gradient(ellipse at center,#235c70,#051a31);border:2px solid #ffe7a6;box-shadow:0 0 17px #5fffe0a8;animation:q-born .33s calc(.1s * var(--i)) both}
+.q-seals>div img{width:100%;height:91%;object-fit:contain}
+.q-seals b{position:absolute;top:75%;left:50%;translate:-50% 0;white-space:nowrap;font-size:clamp(12px,1.85vh,19px);background:#142238;border-radius:15px;padding:1px .65em;border:1px solid #ffe7a6;color:#ffe7a6}
+.q-gather .q-seals>div{animation:q-merge .55s calc(.08s * var(--i)) forwards}
+.q-gather .q-seals>img{transition:filter 1.05s;filter:brightness(6) drop-shadow(0 0 28px #fff8bf)}
+.q-gather .q-sigil{animation:q-flash 1.15s forwards}
+@keyframes q-merge{to{top:50%;left:50%;scale:.17;opacity:0;filter:brightness(4)}}
+@media(orientation:portrait) and (max-height:710px){.q-ritual .q-figure{bottom:40%}.q-ritual .q-script p{font-size:15px}}

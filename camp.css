@@ -154,9 +154,9 @@ body:not(.exploring) main{padding:0 0 28px;width:min(1050px,94%)}
 .focus-text{font-size:clamp(18px,2vw,22px)}
 .help,.comment,#feedback{background:#ddfaf1;color:#065b52;position:relative;padding-left:64px}
 .help{background:#fff1c5;color:#764706}
-:is(.help,.comment,#feedback):before{content:'';width:44px;height:46px;position:absolute;left:10px;top:11px;background:center/contain no-repeat url('./lantern.png')}
-.comment:before{background-image:url('./star.png')}
-#feedback:before{background-image:url('./bot.png')}
+:is(.help,.comment,#feedback):before{content:'';width:44px;height:46px;position:absolute;left:10px;top:11px;background:center/contain no-repeat url('https://s1.j.cn/upload/1798016022874-bw6jrchq.webp')}
+.comment:before{background-image:url('https://s1.j.cn/upload/1798016023541-mbbiipcm.webp')}
+#feedback:before{background-image:url('https://s1.j.cn/upload/1798016021871-aexg3crz.webp')}
 .paper .choices button,#popup .choices button:not(.primary){
  display:flex;align-items:center;border-radius:17px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere;
  background:linear-gradient(white,#ebf7ff);border:2px solid #a6d1f6;box-shadow:inset 0 2px white,0 3px #77b9e7;

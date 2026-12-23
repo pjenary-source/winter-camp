@@ -1,4 +1,4 @@
-import {requestTextAssessment} from './web.js?v=family-settings-3';
+import {requestTextAssessment} from './web.js';
 
 export function messagesFor(task,answer) {
   const {material,question,criteria}=task;

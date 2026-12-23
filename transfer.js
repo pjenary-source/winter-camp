@@ -202,43 +202,43 @@ export function transferQuestion(day,subject,task,index=0){
 
 export const briefings={
   reading:{
-    title:'雪站电台 · 等的是哪一刻',src:'https://s1.j.cn/upload/1797998824298-auro34lg.mp4',fallback:'reading.mp4',seconds:68,
+    title:'雪站电台 · 等的是哪一刻',src:'https://s1.j.cn/upload/1797998824298-auro34lg.mp4',fallback:'https://s1.j.cn/upload/1798015880261-etz8n23x.mp4',seconds:68,
     prompt:'同一个动作，发生在报平安之前还是之后？',
     check:choice('①名单还没贴出来，她已经擦了三回眼镜。②看见自己的名字后，她赶忙往下找同桌的名字。哪处最能支持她急盼公布结果？','②，她找得很急|①，名单还没出现就反复准备看|两处等的完全一样',1,'先找到公布这一刻，再用之前的动作说明她有多盼望。')
   },
   ratio:{
-    title:'雪站调饮台 · 两杯之间',src:'https://s1.j.cn/upload/1797998827659-e3nwvu62.mp4',fallback:'ratio.mp4',seconds:89,
+    title:'雪站调饮台 · 两杯之间',src:'https://s1.j.cn/upload/1797998827659-e3nwvu62.mp4',fallback:'https://s1.j.cn/upload/1798015879204-9dznd7t9.mp4',seconds:89,
     prompt:'先认清瓶签前后顺序，再把两杯里的水调到一样多。',
     check:choice('两杯茶的蜜与水分别是 1∶5 和 2∶5。如果用 30 克水，要让甜度严格介于两杯之间，蜜可以用多少？','6 克|12 克|9 克',2,'同样用 30 克水，两端是 6 克和 12 克。中间不包括这两端。')
   },
   tense:{
-    title:'巡航日志 · 谁来表示过去',src:'https://s1.j.cn/upload/1797998830502-23lmpufq.mp4',fallback:'tense.mp4',seconds:92,
+    title:'巡航日志 · 谁来表示过去',src:'https://s1.j.cn/upload/1797998830502-23lmpufq.mp4',fallback:'https://s1.j.cn/upload/1798015883596-csqbtkie.mp4',seconds:92,
     prompt:'看懂时间之后，再分清动词怎样变、问句里谁表示过去。',
     check:choice('Yesterday we ___ the door and ___ outside. Did you ___ us? (open, go, see)','opened, went, see|opened, goed, saw|open, went, saw',0,'昨天的两个动作并列，一个规则，一个不规则。Did 承担过去，see 用原形。')
   },
   trip:{
-    title:'周末小火车 · 三种出行说法',src:'https://s1.j.cn/upload/1797998833025-3jut69ev.mp4',fallback:'trip.mp4',seconds:71,
+    title:'周末小火车 · 三种出行说法',src:'https://s1.j.cn/upload/1797998833025-3jut69ev.mp4',fallback:'https://s1.j.cn/upload/1798015884790-70ebn78s.mp4',seconds:71,
     prompt:'目的地、一次活动、去做运动，说法有什么区别？',
     check:choice('We went ___ the lake, went ___ a boat trip and then went ___.','on, to, swim|to, on, swimming|to, 不填, to swimming',1,'go to a place，go on a trip，go swimming。先看后面接的内容。')
   },
   studio:{
-    title:'雪站直播室 · 丢失的韵尾',src:'https://s1.j.cn/upload/1797992085108-31yp1uvq.mp4',fallback:'studio.mp4',seconds:66,
+    title:'雪站直播室 · 丢失的韵尾',src:'https://s1.j.cn/upload/1797992085108-31yp1uvq.mp4',fallback:'https://s1.j.cn/upload/1798015882694-8tiksqaj.mp4',seconds:66,
     prompt:'留意舌尖和舌根的位置。片尾要自己写出两个音节。',
     check:spell('晨风','chén fēng','“晨风吹起了旗帜。”','晨用 en，风用 eng。读完再逐字核对韵尾。'),
   },
   rail:{
-    title:'灯光工程队 · 两个定位点',src:'https://s1.j.cn/upload/1797992088017-s2lb26c7.mp4',fallback:'rail.mp4',seconds:81,
+    title:'灯光工程队 · 两个定位点',src:'https://s1.j.cn/upload/1797992088017-s2lb26c7.mp4',fallback:'https://s1.j.cn/upload/1798015877830-364ziqmy.mp4',seconds:81,
     prompt:'看清测量从哪端开始，哪一段跨过了中点。',
     check:choice('一根 80 厘米的杆，从右端量到靠右的黄金分割点。哪种算法和理由都正确？','80 × 0.618，右边总是长段|80 × (1 − 0.618)，从右端到近点不足一半|80 × (0.618 − 0.382)，两点之间就是所求',1,'把手指放在右边缘，向左先遇到近点。只走短段，长 30.56 厘米。'),
   },
   lamps:{
-    title:'营地电台 · 到底是谁在亮',src:'https://s1.j.cn/upload/1797992091780-f7wvhia0.mp4',fallback:'lamps.mp4',seconds:74,
+    title:'营地电台 · 到底是谁在亮',src:'https://s1.j.cn/upload/1797992091780-f7wvhia0.mp4',fallback:'https://s1.j.cn/upload/1798015876316-af1fd2sd.mp4',seconds:74,
     prompt:'观察门和灯的数量变化，找出哪一个词决定动词形式。',
     check:choice('A box of flashlights ___ on the shelf. 选出答案和理由都对的一项。','are，flashlights 是复数|is，中心词是 box，of flashlights 说明箱里装什么|is，因为 shelf 只有一个',1,'遮住 of flashlights，A box 可以换成 It。改成 Two boxes 才用 are。'),
   },
 };
 
-import {gradePinyin} from './pinyin.js?v=winter-five-1';
+import {gradePinyin} from './pinyin.js';
 export function briefingFor(day,subject,task,missed,attempts){
   if(subject===0&&missed.some(i=>task.steps[i].pinyin&&gradePinyin(task.steps[i],attempts?.[i]?.[0]).nasalMix))return 'studio';
   if(subject===1&&day===4&&missed.some(i=>i<2))return 'ratio';

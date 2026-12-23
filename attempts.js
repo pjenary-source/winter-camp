@@ -1,4 +1,4 @@
-import {gradePinyin} from './pinyin.js?v=winter-film-2';
+import {gradePinyin} from './pinyin.js';
 import {subjects,versions} from './course.js';
 export const editions=(day,s)=>[versions[s][day]];
 export const taskKey=(day,s,version=versions[s][day])=>day+'-'+s+'-v'+version;
