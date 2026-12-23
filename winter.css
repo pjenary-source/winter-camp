@@ -1,4 +1,6 @@
-*{box-sizing:border-box}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-user-select:none;user-select:none}
+input,textarea{-webkit-user-select:text;user-select:text}
 :root{--ink:#153858;--sea:#087665;--hint:#526e81;--line:#deebf1;--surface:#f1f8fa}
 body{margin:0;background:linear-gradient(#eef9fb,#f5f9fd);min-height:100vh;font:16px/1.65 "Microsoft YaHei","PingFang SC",sans-serif;color:var(--ink)}
 main,header>div{width:min(1080px,92%);margin:auto}
