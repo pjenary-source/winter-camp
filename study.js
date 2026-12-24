@@ -53,7 +53,7 @@ function runLab(plan,resume){
 function labGate(s,resume){
  const plan=assigned(day,s);
  if(!plan)return false;
- panel(names[s]+' · 今日实验','<h1>'+kitName(plan.kit)+'</h1><p>完成这一轮实验，再继续本科学习。实验和练习合计一颗星。</p><button class="primary" id="required-lab">继续实验</button>');
+ panel(names[s]+' · 今日实验','<h1>'+kitName(plan.kit)+'</h1><p>完成这一轮实验，再继续本科学习。打通这条小路就能获得一把锤子。</p><button class="primary" id="required-lab">继续实验</button>');
  $('#required-lab').onclick=()=>runLab(plan,resume);
  $('#required-lab').click();
  return true;
@@ -96,7 +96,7 @@ function previewMix(d,s,t,v){
 function camp(){
  const week=Math.floor(day/7),n=count(day),won=received(book,day);
  screen(`<div class="camp"><section class="hero"><h1>第 ${day+1} 天 · 任务营地</h1>
- <div class="row"><h2>${n} / 3 科 ${game.stars(day)}</h2><b>${days.filter(d=>count(d)===3).length} / 28 天</b></div></section>
+ <div class="row"><h2>锤子 ${n} / 3 ${game.hammers(day)}</h2><b>${days.filter(d=>count(d)===3).length} / 28 天</b></div></section>
  <div class="week">${worlds.map((name,i)=>`<button data-day="${i*7}" class="${i===week?'on':''}" ${lock(i*7)}>${name}</button>`).join('')}</div>
  <div class="days">${days.slice(week*7,week*7+7).map(d=>`<button class="${count(d)===3?'done ':''}${d===day?'on':''}" data-day="${d}" ${lock(d)}>${d+1}</button>`).join('')}</div>
  <div class="camp-report">${subjects.map((course,s)=>`<section><b>${names[s]}　${course[day].title}</b><small>${previewMix(day,s,course[day],book[id(day,s)])}</small><strong>${completed(day,s)?'✓ 已打卡　🔨':game.steps(day,s)+' / 5 关'}</strong></section>`).join('')}
@@ -264,7 +264,7 @@ function mark(v,d,s,firstPerfect=false){
 }
 function celebrate(){
  const badge=document.createElement('div');badge.className='won-star';
- badge.innerHTML=art('star')+(count(day)<3?'获得一把锤子 · '+count(day)+' / 3':'三把锤子已集齐 · 回地图砸蛋吧！');
+ badge.innerHTML='<span aria-hidden="true">🔨</span>'+(count(day)<3?'获得一把锤子 · '+count(day)+' / 3':'三把锤子已集齐 · 回地图砸蛋吧！');
  badge.setAttribute('role','status');root.append(badge);
  setTimeout(()=>badge.remove(),1850);
 }

@@ -86,8 +86,8 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
    if(!unlocked(d))return showLock();
    close();choose(d);
  }
- function stars(d){
-   return '<span class="stars" aria-label="已完成 '+count(d)+' 科">'+names.map((name,s)=>`<span title="${name}" class="${completed(d,s)?'lit':''}">${art('star')}</span>`).join('')+'</span>';
+ function hammers(d){
+   return '<span class="hammers" role="img" aria-label="已获得 '+count(d)+' 把锤子">'+names.map((name,s)=>`<span title="${name}" class="${completed(d,s)?'lit':''}">🔨</span>`).join('')+'</span>';
  }
  const {pending,open:challenge,weekly}=hatchery({book,state,beasts,save,popup,close,choose,repair});
  function simulate(d){
@@ -142,7 +142,7 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
     ${done?'<span class="tick">✓</span>':''}<span class="tile">
     ${pet?`<img class="model" alt="${pet.name}" src="${image('mini-'+pet.id)}">`:done?`<img class="model" alt="神兽蛋" src="${image('egg0')}">`:art(outside?d<0?'compass':'medal':icon,'model')}
     ${chief?`<img class="bonus-pet" alt="${chief.name}" src="${image('mini-'+chief.id)}">`:''}
-    ${outside?'<span class="complete">'+wins()+' / 28 天</span>':done||won?`<b class="card-time">${won?'已领':'待领'} ${won||minutes(book,d)} 分钟</b>`:stars(d)}</span>
+    ${outside?'<span class="complete">'+wins()+' / 28 天</span>':done||won?`<b class="card-time">${won?'已领':'待领'} ${won||minutes(book,d)} 分钟</b>`:hammers(d)}</span>
     <span class="start">${sealed?'<i class="padlock"></i> ':''}${action}${sealed?'':'　›'}</span></button>`;
  }
  function overview(){
@@ -197,7 +197,7 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
    cancel();if(!unlocked(selected))selected=now();
    quiet(selected);
    root.innerHTML=`<section class="personal"><h1>我的</h1>
-    <div class="summary">${art(bot())}<div><h2>雪境探险家</h2>打卡 ${wins()} 天　·　${progress()} 颗星</div></div>
+    <div class="summary">${art(bot())}<div><h2>雪境探险家</h2>打卡 ${wins()} 天　·　累计 ${progress()} 把锤子</div></div>
     <div class="options"><div id="route-account"></div>
     <button id="bag">${art('pack')}神兽背包<small>${beasts.tally()} / 32</small></button>
     <button id="history">${art('book')}学习手记</button>
@@ -232,7 +232,7 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
  async function trophies(){
   const {evidence}=await import('./evidence.js');
   const badges=evidence(book);
-  popup('成就馆',`<div class="outfit">${art('medal')}<div><h2>${progress()} / 84 颗星</h2>已点亮 ${wins()} / 28 天。每天语数英各一星，重做不重复发星。</div></div>
+  popup('成就馆',`<div class="outfit">${art('medal')}<div><h2>累计 ${progress()} / 84 把锤子</h2>已点亮 ${wins()} / 28 天。每打通一条小路获得一把锤子，重做不重复发放。</div></div>
    <h3>学习勋章</h3>${['独立答对','讲清理由','换题会用'].map((name,i)=>`<div class="honor">${art(['compass','book','star'][i],badges[i].length?'':'locked')}<div><b>${name}　·　${badges[i].length?badges[i].length+' 天':'待点亮'}</b><p>${['任一原互动任务全部首次选对','小课换题口述获得三项认可','同科同专题在不同日期，两堂小课首次口述均无提示满分'][i]}</p></div></div>`).join('')}
    <button id="notes" class="primary">查看学习手记</button>`);
   $('#notes').onclick=()=>{close();log()};
@@ -261,5 +261,5 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
   }
  });
  function quiet(d){beasts.hush();selected=d;scenery(d);document.body.classList.remove('exploring');music(world,false)}
- return {beasts,aiSettings,backTo,profile,tabs,steps,challenge,map,quiet,atlas,bot,stars,showLock};
+ return {beasts,aiSettings,backTo,profile,tabs,steps,challenge,map,quiet,atlas,bot,hammers,showLock};
 }
