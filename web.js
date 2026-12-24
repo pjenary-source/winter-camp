@@ -49,7 +49,10 @@ export function account(refresh=()=>{}){
  modal.innerHTML=`<div class="row"><h2>账号管理</h2><div class="account-actions"><button id="dismiss" aria-label="关闭">×</button></div></div>
  <div class="web-settings">
  ${!syncAvailable?'<p>此版本暂未连接账号服务，学习进度保存在当前浏览器。</p>':
- !needsLogin()?`<p>${syncStatus()}</p><div class="row"><button class="primary" id="sync-now">立即同步</button><button id="logout">退出登录</button></div>`:
+ !needsLogin()?`<p>${syncStatus()}</p>
+ <label>探险家昵称<input id="profile-name" autocomplete="off" maxlength="12" placeholder="留空使用默认名称"></label>
+ <small>仅显示在家庭账号的「我的」页。</small>
+ <button id="save-name">保存昵称</button><div class="row"><button class="primary" id="sync-now">立即同步</button><button id="logout">退出登录</button></div>`:
  `<p>在各台设备使用同一个家庭账号，接续打卡和家长的 AI 设置。</p>
  <form id="login"><label>用户名<input id="family-user" autocomplete="username" required maxlength="120"></label>
  <label>密码<input id="family-password" type="password" autocomplete="current-password" required maxlength="256"></label>
@@ -68,6 +71,13 @@ export function account(refresh=()=>{}){
  };
  if(!syncAvailable){if(!modal.open)modal.showModal();return}
  if(!needsLogin()){
+   const name=el('profile-name');
+   name.value=currentProgress().explorerName||'';
+   el('save-name').onclick=()=>run(async()=>{
+     currentProgress().explorerName=name.value.trim();
+     saveState();
+     await syncNow();
+   },()=>{message.textContent='昵称已保存';refresh()});
    el('sync-now').onclick=()=>run(syncNow,()=>{message.textContent=syncStatus();refresh()});
    el('logout').onclick=()=>run(signOut,()=>{});
  }else{

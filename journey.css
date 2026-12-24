@@ -2,7 +2,14 @@
 .camp-report section{display:grid;grid-template-columns:1fr auto;gap:5px;padding:12px 0;border-bottom:1px solid #c7dfef}
 .camp-report small{grid-row:2;color:#517086}
 .camp-report strong{grid-area:1/2/3/3;align-self:center;color:#087665}
-#resume{display:block;margin:16px auto 0}
+#resume{
+ display:flex;align-items:center;justify-content:center;gap:16px;margin:20px auto 5px;width:min(320px,100%);
+ min-height:52px;padding:10px 12px;border:2px solid #f5960c;border-radius:32px;
+ font-size:18px;font-weight:900;letter-spacing:.04em;color:#953c07;background:var(--honey);
+ box-shadow:inset 0 3px 3px #fff,0 4px #da590a,0 7px 10px #63332044;text-shadow:0 2px #fff18a
+}
+#resume::after{content:"";width:9px;height:9px;border:solid currentColor;border-width:3px 3px 0 0;transform:rotate(45deg)}
+.personal .summary h2{overflow-wrap:anywhere}
 #popup:has(.star-book,.star-detail,.reward-scene){background:linear-gradient(#0b2749a8,#061c3eab),url(court.webp) center/cover;color:white;border-color:#f7da91;outline-color:#795333}
 #popup :is(.star-book,.star-detail,.reward-scene) :is(h2,p,small){color:inherit}
 #popup .star-book{min-height:240px}

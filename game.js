@@ -252,6 +252,7 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
 
  function accountButton(){
    $('#route-account').innerHTML='<button class="leave" id="parent">'+(needsLogin()?'账号登录':'账号管理')+'</button>';
+   if(!needsLogin()&&book.explorerName)$('.personal .summary h2').textContent='雪镜探险家-'+book.explorerName;
    $('#parent').onclick=()=>account(()=>{selected=now();profile()});
  }
  document.addEventListener('keydown',e=>{
