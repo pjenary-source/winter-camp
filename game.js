@@ -152,7 +152,7 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
  function atlas(d=now()){
    cancel();close();selected=d;scenery(d);document.body.classList.add('exploring');sound();
    root.innerHTML=`<section id="calendar">
-   <div class="hud"><div><button id="world">第 ${world+1} 章　${worlds[world]} ﹀</button></div>${d===now()?'':'<div><button id="jump">回当前关</button></div>'}</div>
+   <div class="hud"><div><button id="world">第 ${world+1} 章　${worlds[world]}<span class="chapter-chevron" aria-hidden="true"></span></button></div>${d===now()?'':'<div><button id="jump">回当前关</button></div>'}</div>
    <div class="title"><h1>雪境探险家</h1><b>寒假冒险　·　已点亮 ${wins()} / 28 天</b></div>
    <section id="cards" aria-label="左右切换天数">${level(d-1,-1)}${level(d+1,1)}${level(d,0)}
     <button class="arrow left" aria-label="上一天">‹</button><button class="arrow right" aria-label="下一天">›</button>
@@ -197,7 +197,7 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
    cancel();if(!unlocked(selected))selected=now();
    quiet(selected);
    root.innerHTML=`<section class="personal"><h1>我的</h1>
-    <div class="summary">${art(bot())}<div><h2>雪境探险家</h2>打卡 ${wins()} 天　·　累计 ${progress()} 把锤子</div></div>
+    <div class="summary">${art(bot())}<div><h2>雪境探险家</h2>打卡 ${wins()} 天</div></div>
     <div class="options"><div id="route-account"></div>
     <button id="bag">${art('pack')}神兽背包<small>${beasts.tally()} / 32</small></button>
     <button id="history">${art('book')}学习手记</button>

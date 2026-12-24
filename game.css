@@ -20,6 +20,11 @@
 #music{font-size:23px;width:clamp(37px,4.1vw,57px);padding:0}
 #music[aria-pressed=false]{text-decoration:line-through}
 #world{background:linear-gradient(#46c6ff,#117de3);color:#fff;box-shadow:var(--pop),inset 0 -3px 0 #0d64ba;text-shadow:0 1px 2px #0757a0}
+#calendar #world{gap:.45em}
+.chapter-chevron{
+ flex:none;width:.7em;height:.42em;background:currentColor;
+ clip-path:polygon(0 16%,12% 0,50% 65%,88% 0,100% 16%,50% 100%);
+}
 #stars{gap:6px;background:linear-gradient(white,#fff5c7);color:#994f19;box-shadow:var(--pop),inset 0 -3px 0 #ffd572}
 #stars img{width:1.75em}
 .title{position:absolute;top:5%;left:50%;translate:-50% 0;flex-direction:column;color:white;white-space:nowrap;pointer-events:none}
