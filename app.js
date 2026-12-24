@@ -17,14 +17,13 @@ const lock=d=>unlocked(d)?'':'disabled title="'+(count(now())===3?'明天开放�
 let day=now(),study,opening=0;
 const steps=(d,s)=>subjectSteps(book,d,s,completed(d,s),book.holidayRewards?.[d]?.requiredRoute?.[s]);
 const game=expedition({book,steps,save:debug?saveSimulation:saveState,completed,count,now,unlocked,lock,
- choose:home,cancel:()=>{opening++},repair:e=>open("repair",e),free:()=>open("free"),enter:(s,i)=>open('task',{s,i}),detail:()=>open('camp'),log:fromHome=>open('journal',fromHome)});
+ choose:home,cancel:()=>{opening++},repair:e=>open("repair",e),free:()=>open("free"),enter:(s,i)=>open('task',{s,i}),detail:()=>open('camp'),log:()=>open('journal')});
 function home(d){
  opening++;
  day=d??now();
  if(d==null)game.atlas();else game.map(day);
  scrollTo(0,0);
 }
-$('#explore').onclick=()=>study?.home();
 async function open(action,arg){
  const seq=++opening;
  if(!study){
@@ -44,7 +43,7 @@ async function open(action,arg){
      return;
    }finally{root.removeAttribute('aria-busy')}
  }
- study.open(action==='free'||action==='journal'&&arg===true?now():day,action,arg);
+ study.open(action==='free'||action==='journal'?now():day,action,arg);
 }
 await restoreAccount(changed=>{
  if(changed&&!$('#popup').open){if($('#calendar'))home();else if($('#settings'))game.profile();else if($('#deck'))home(unlocked(day)?day:now())}

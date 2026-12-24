@@ -48,7 +48,7 @@ export function routes(opts){
      <output class="iq-message" hidden></output>
    </section>
    <div class="iq-top">
-    <button class="iq-title" id="jump" aria-label="返回探险卡片">‹　探险</button>
+    <button class="nav-back" id="jump" aria-label="返回探险卡片">返回</button>
     <div class="iq-switch">
      <button class="iq-prev" data-level="${day-1}" aria-label="上一天">‹</button>
      <button id="world" aria-label="探险地图，第 ${week+1} 章 ${worlds[week]}，第 ${day+1} 天"><span>${worlds[week]}</span><b>第 ${day+1} 天</b><i>▾</i></button>

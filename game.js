@@ -152,7 +152,7 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
  function atlas(d=now()){
    cancel();close();selected=d;scenery(d);document.body.classList.add('exploring');sound();
    root.innerHTML=`<section id="calendar">
-   <div class="hud"><div><button id="world">第 ${world+1} 章　${worlds[world]} ﹀</button></div><div><button id="jump">当前关</button></div></div>
+   <div class="hud"><div><button id="world">第 ${world+1} 章　${worlds[world]} ﹀</button></div>${d===now()?'':'<div><button id="jump">回当前关</button></div>'}</div>
    <div class="title"><h1>雪境探险家</h1><b>寒假冒险　·　已点亮 ${wins()} / 28 天</b></div>
    <section id="cards" aria-label="左右切换天数">${level(d-1,-1)}${level(d+1,1)}${level(d,0)}
     <button class="arrow left" aria-label="上一天">‹</button><button class="arrow right" aria-label="下一天">›</button>
@@ -160,7 +160,8 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
    <div class="waypoints">${days.slice(world*7,world*7+7).map(i=>`<button data-walk="${i}" ${lock(i)} aria-label="第${i+1}天" class="${i===d?'selected':count(i)===3?'earned':''}">${i+1}</button>`).join('')}</div>
    ${art(bot(),'home-guide')}</section>`;
    tabs('home-tab');
-   $('#world').onclick=overview;$('#jump').onclick=()=>atlas();
+   $('#world').onclick=overview;
+   if($('#jump'))$('#jump').onclick=()=>atlas();
    all('[data-walk]').forEach(b=>b.onclick=()=>atlas(+b.dataset.walk));
    all('[data-level]').forEach(b=>b.onclick=()=>+b.dataset.level===d?go(d):slide(+b.dataset.level));
    $('.arrow.left').onclick=()=>slide(d-1);$('.arrow.right').onclick=()=>slide(d+1);
@@ -204,7 +205,7 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
     <button id="settings">${art('compass')}设置</button></div></section>`;
    $('.personal').style.setProperty('--avatar','url("'+icon(bot())+'")');
    if(!debug)accountButton();tabs('mine');scrollTo(0,0);
-   $('#bag').onclick=pack;$('#history').onclick=()=>log(true);$('#stars').onclick=trophies;
+   $('#bag').onclick=pack;$('#history').onclick=()=>log();$('#stars').onclick=trophies;
    $('#settings').onclick=settings;
  }
  if(debug){
@@ -218,10 +219,15 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
    $('#debug-settings').onclick=()=>debugSettings(popup);
    all('[data-sound]').forEach(b=>b.onchange=()=>{state()[b.dataset.sound]=b.checked;save();sound()});
  }
+ function backTo(destination,goBack){
+   const button=$('#explore');
+   button.setAttribute('aria-label','返回'+destination);
+   button.onclick=goBack;
+ }
  function pack(){
    cancel();quiet(selected);
    root.innerHTML='<section id="pack-page"><h1>神兽背包</h1><div id="pets"></div></section>';
-   beasts.book(world,$('#pets'));tabs('mine');scrollTo(0,0);
+   beasts.book(world,$('#pets'));backTo('我的',profile);scrollTo(0,0);
  }
  async function trophies(){
   const {evidence}=await import('./evidence.js');
@@ -229,7 +235,7 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
   popup('成就馆',`<div class="outfit">${art('medal')}<div><h2>${progress()} / 84 颗星</h2>已点亮 ${wins()} / 28 天。每天语数英各一星，重做不重复发星。</div></div>
    <h3>学习勋章</h3>${['独立答对','讲清理由','换题会用'].map((name,i)=>`<div class="honor">${art(['compass','book','star'][i],badges[i].length?'':'locked')}<div><b>${name}　·　${badges[i].length?badges[i].length+' 天':'待点亮'}</b><p>${['任一原互动任务全部首次选对','小课换题口述获得三项认可','同科同专题在不同日期，两堂小课首次口述均无提示满分'][i]}</p></div></div>`).join('')}
    <button id="notes" class="primary">查看学习手记</button>`);
-  $('#notes').onclick=()=>{close();log(true)};
+  $('#notes').onclick=()=>{close();log()};
  }
  function openStudy(s,i){if(!unlocked(selected))return showLock();close();enter(s,i)}
  function map(d){
@@ -254,5 +260,5 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
   }
  });
  function quiet(d){beasts.hush();selected=d;scenery(d);document.body.classList.remove('exploring');music(world,false)}
- return {beasts,aiSettings,profile,tabs,steps,challenge,map,quiet,atlas,bot,stars,showLock};
+ return {beasts,aiSettings,backTo,profile,tabs,steps,challenge,map,quiet,atlas,bot,stars,showLock};
 }

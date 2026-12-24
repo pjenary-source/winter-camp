@@ -59,7 +59,7 @@ function labGate(s,resume){
  return true;
 }
 function screen(html,quiet=true){
- cleanup(); cleanup=()=>{};if(quiet)game.quiet(day);root.innerHTML=html;scrollTo(0,0);
+ cleanup(); cleanup=()=>{};if(quiet)game.quiet(day);game.backTo('探索地图',home);root.innerHTML=html;scrollTo(0,0);
 }
 const art=(name,cls='')=>`<img class="${cls}" alt="" src="${icon(name)}" draggable="false">`;
 const icons=['book','math','english'];
@@ -127,10 +127,10 @@ async function optional(d,s){
  const examples=['比喻和拟人怎么区分？','为什么分数相加要先通分？','什么时候用过去时？'];
  panel(names[s]+' · 知识问答',`<section class="qa"><h1>第 ${d+1} 天 · ${names[s]}问答</h1><div id="conversation"></div><p id="qa-status" role="status"></p><div id="composer"></div><button id="qa-back">返回问答</button></section>`);
  $('.daily-steps')?.remove();
- const link=$('#explore'),label=link.innerHTML,area=$('#conversation'),status=$('#qa-status');
- link.textContent='‹ 返回问答';link.onclick=$('#qa-back').onclick=free;
+ const area=$('#conversation'),status=$('#qa-status');
+ game.backTo('问答',free);$('#qa-back').onclick=free;
  let dispose=()=>{};
- cleanup=()=>{dispose();link.innerHTML=label;link.onclick=home};
+ cleanup=()=>dispose();
  function collect(){
    if(!area.isConnected||book.optional?.[d]?.[s]!==entry)return;
    if(!entry.claimed){entry.claimed=todayStr();saveState();status.textContent='★ 已获得 2 分钟游戏时间！'}
@@ -216,7 +216,6 @@ function panel(label,body){
    $('.panel .paper').insertAdjacentHTML('afterbegin','<div class="daily-steps"></div>');
    game.beasts.update(day);
  }
- $('#back').onclick=home;
 }
 function openTask(s,version){
  const route=requiredRoute(day,s);
@@ -870,7 +869,6 @@ function journal(){
  });
 }
 
-$('#log').onclick=journal;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)$('video')?.pause()});
 window.addEventListener('pagehide',()=>cleanup());
 function open(d,action,arg){
@@ -903,7 +901,7 @@ function open(d,action,arg){
  else if(action==='focus')openFocus();
  else if(action==='journal'){
    journal();
-   if(arg===true)game.tabs('mine');
+   game.backTo('我的',game.profile);
  }
  else if(action==='free')free();
  else if(action==='repair')repair(arg);
