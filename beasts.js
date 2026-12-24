@@ -47,6 +47,7 @@ export function subjectSteps(book,d,s,done,route){
  return Math.max(0,...paths.map(([key,base])=>{
    const v=book[key];
    if(!v||route&&key!==route)return 0;
+   if(v.trials)return Math.min(4,Object.keys(v.trials).length);
    const mixed=(v.mixPlan||Object.keys(v.mix||{})).filter(i=>v.mix?.[i]?.passed).length;
    return Math.min(4,Math.min(base,v.step||0)+mixed);
  }));

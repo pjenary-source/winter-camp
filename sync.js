@@ -1,14 +1,15 @@
+import {debug,simulation,saveSimulation} from './debug.js';
 import {SYNC_URL} from './sync-config.js';
 import {applyProgress, mergeProgress} from './progress-merge.js';
 
 const key = 'winter-camp-2026:' + new URL('.', import.meta.url).pathname;
-export const syncAvailable = !!SYNC_URL;
+export const syncAvailable = !!SYNC_URL && !debug;
 const sessionKey = key + ':session';
 const cacheKey = key + ':sync';
 let token = syncAvailable ? read(sessionKey, '') : '';
 let cache = token ? read(cacheKey, null) : null;
 let serverCopy = cache?.base ?? {};
-let progress = cache?.progress ?? read(key, {})?.winterCamp2026 ?? {};
+let progress = debug ? simulation : cache?.progress ?? read(key, {})?.winterCamp2026 ?? {};
 if (!progress || typeof progress !== 'object' || Array.isArray(progress)) progress = {};
 let settings = null, timer, running, change = () => {};
 let expired = false;
@@ -37,6 +38,7 @@ export const syncStatus = () => status;
 export const onSyncChange = callback => { change = callback; };
 
 async function api(path, method = 'GET', payload, timeout = 12000) {
+  if(debug)throw Error("调试模式下账号服务已停用");
   let response;
   try {
     response = await fetch(SYNC_URL.replace(/\/+$/, '') + path, {
@@ -59,6 +61,7 @@ async function api(path, method = 'GET', payload, timeout = 12000) {
 }
 
 function persist() {
+  if(debug)return saveSimulation();
   return token ? put(cacheKey, {progress, base: serverCopy}) : put(key, {winterCamp2026: progress});
 }
 

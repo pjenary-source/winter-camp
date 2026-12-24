@@ -1,3 +1,4 @@
+import {debug} from './debug.js';
 import {worlds} from './landscape.js';
 import {icon,image} from './media.js';
 import {names} from './calendar.js';
@@ -13,7 +14,7 @@ function lane(s,n,done){
  const sign=`<button class="iq-sign iq-pos" ${at(s,0)} data-subject="${s}" aria-label="${start}${names[s]}，已完成 ${n} / 5 关">
   ${art(['book','math','english'][s])}<span>${names[s]} <b>${n}/5</b></span></button>`;
  return `<div class="iq-lane iq-${s}" role="group" aria-label="${names[s]}小路">${sign}${Array.from({length:5},(_,i)=>{
-   const passed=i<n,active=i===n;
+   const passed=i<n,active=debug||i===n;
    const status=passed?'已通过':active?'去挑战':'待解锁';
    return `<button class="iq-node iq-pos ${active?'iq-active':passed?'iq-passed':'iq-soon'}" ${at(s,i+1)} data-node="${s}-${i}"
     aria-label="${names[s]}第 ${i+1} 关，${status}" ${active?'aria-current="step"':''}>
@@ -28,7 +29,7 @@ export function routes(opts){
  const remaining=done.findIndex(v=>!v),next=steps.findIndex(n=>n>0&&n<5);
  const s=next===-1?remaining:next;
  const progress=steps.reduce((a,b)=>a+b,0);
- const label=opts.summon?'特殊神兽蛋':rescued?'已领取':canOpen?'砸蛋领奖':'神兽蛋';
+ const label=debug?'调试砸蛋':opts.summon?'特殊神兽蛋':rescued?'已领取':canOpen?'砸蛋领奖':'神兽蛋';
  const help=canOpen?(rescued?'今日打卡完成':'三把锤子已集齐'):names[s]+' · 第 '+(steps[s]+1)+' 关';
  const previous=pending.filter(d=>d!==day);
  const root=document.querySelector('#root');
@@ -87,7 +88,7 @@ export function routes(opts){
  }
  on('#world',atlas);on('#jump',atlas);
  on('.buddy',companion?inspect:()=>note('点击发光的数字开始闯关。'));
- on('#route-chest',()=>canOpen||rescued?chest():note('再打通'+names.filter((_,i)=>!done[i]).join('、')+'小路，就能砸蛋！'));
+ on('#route-chest',()=>debug||canOpen||rescued?chest():note('再打通'+names.filter((_,i)=>!done[i]).join('、')+'小路，就能砸蛋！'));
  on('#iq-start',detail);
  if($('#iq-rescue'))on('#iq-rescue',()=>go(previous[0]));
  if($('#iq-resume'))on('#iq-resume',()=>go(now));
@@ -95,7 +96,7 @@ export function routes(opts){
  root.querySelectorAll('[data-subject]').forEach(b=>b.onclick=()=>note('请点小路上发光的数字关卡。'));
  root.querySelectorAll('[data-node]').forEach(b=>b.onclick=()=>{
   const [course,i]=b.dataset.node.split('-').map(Number),n=steps[course];
-  if(done[course])return enter(course,i);
+  if(debug||done[course])return enter(course,i);
   if(i===n)return enter(course);
   note(names[course]+'第 '+(i+1)+' 关'+(i<n?'已通过':'尚未解锁')+'，请先挑战第 '+(n+1)+' 关。');
  });

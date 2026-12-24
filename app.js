@@ -1,9 +1,10 @@
+import {debug,simulation,saveSimulation} from './debug.js';
 import {currentDay,localDate} from './journey.js';
 import {pathsFor} from './calendar.js';
 import {subjectSteps} from './beasts.js';
 import {expedition} from './game.js';
 import {loadState,saveState,restoreAccount} from './web.js';
-const book=loadState().winterCamp2026 ??= {};
+const book=debug?simulation:(loadState().winterCamp2026 ??= {});
 const $=s=>document.querySelector(s);
 const root=$('#root');
 // The map reads a compact index, never the question bank or answer keys.
@@ -11,11 +12,11 @@ const completed=(d,s)=>pathsFor(d,s).some(([id])=>book[id]?.done);
 const count=d=>[0,1,2].filter(s=>completed(d,s)).length;
 // Always resume at the first gap, even in old saves with later check-ins.
 const now=()=>currentDay(book,count);
-const unlocked=d=>Number.isInteger(d)&&d>=0&&d<=now();
+const unlocked=d=>Number.isInteger(d)&&d>=0&&d<28&&(debug||d<=now());
 const lock=d=>unlocked(d)?'':'disabled title="'+(count(now())===3?'明天开放下一天':'完成当天打卡后，次日开放下一天')+'"';
 let day=now(),study,opening=0;
 const steps=(d,s)=>subjectSteps(book,d,s,completed(d,s),book.holidayRewards?.[d]?.requiredRoute?.[s]);
-const game=expedition({book,steps,save:saveState,completed,count,now,unlocked,lock,
+const game=expedition({book,steps,save:debug?saveSimulation:saveState,completed,count,now,unlocked,lock,
  choose:home,cancel:()=>{opening++},repair:e=>open("repair",e),free:()=>open("free"),enter:(s,i)=>open('task',{s,i}),detail:()=>open('camp'),log:fromHome=>open('journal',fromHome)});
 function home(d){
  opening++;

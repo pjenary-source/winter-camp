@@ -122,3 +122,13 @@ body:has(#pack-page) #land>*{display:none}
 .extra-page .summary{padding:14px;gap:10px;font-size:clamp(13px,3.7vw,16px)}
 .extra-page .summary img{width:18%}
 @media(max-width:365px){.extra-page .options button{gap:5px;font-size:15px}.extra-page .options small{margin-left:0}}
+
+.qa label,.qa small,.qa button,.qa textarea,#debug-form label,.simulation label{display:block;width:100%;margin:12px 0;box-sizing:border-box}
+.qa small,#qa-status{font-size:14px;line-height:1.6;color:#416278}
+.qa-question,.qa-answer{padding:14px 16px;line-height:1.75;border-radius:18px;overflow-wrap:anywhere;white-space:pre-wrap}
+.qa-question{background:#d8edf8;margin-left:8%;border-bottom-right-radius:4px}
+.qa-answer{background:#fff4d4;border-bottom-left-radius:4px}
+#debug-form input,#debug-form select,.simulation select{display:block;box-sizing:border-box;margin:8px 0 16px;padding:12px;width:100%;font-size:16px;border-radius:12px;border:1px solid #93b9ce;color:#163b57;background:white}
+#debug-form button,.simulation button,.audio-prefs button{width:100%;margin:5px 0}
+#lab-mode{position:fixed;z-index:90;right:8px;bottom:calc(84px + env(safe-area-inset-bottom));padding:5px 10px;font-size:12px;background:#163b57;color:white;opacity:.85;min-height:28px}
+#route-account:empty{display:none}

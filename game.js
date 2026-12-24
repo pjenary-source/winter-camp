@@ -1,12 +1,13 @@
 import {needsLogin} from './sync.js';
-import {account} from './web.js';
+import {account,aiSettings} from './web.js';
+import {debug,debugSettings,grading} from './debug.js';
 import {prizes as hatchery} from './prize.js';
 import {routes} from './routes.js';
-import {received,minutes} from './journey.js';
+import {received,minutes,mistakes,localDate} from './journey.js';
 import {icon,image} from './media.js';
 import {constellation,mansions,guardians} from './beasts.js';
 import {landscape,worlds} from './landscape.js';
-import {names} from './calendar.js';
+import {names,pathsFor} from './calendar.js';
 const art=(key,cls='')=>`<img class="${cls}" src="${icon(key)}" alt="" draggable="false">`;
 const days=Array.from({length:28},(_,i)=>i);
 const skins=['bot','aqua','blue','violet','gold'];
@@ -89,6 +90,35 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
    return '<span class="stars" aria-label="已完成 '+count(d)+' 科">'+names.map((name,s)=>`<span title="${name}" class="${completed(d,s)?'lit':''}">${art('star')}</span>`).join('')+'</span>';
  }
  const {pending,open:challenge,weekly}=hatchery({book,state,beasts,save,popup,close,choose,repair});
+ function simulate(d){
+   const w=Math.floor(d/7),last=d%7===6;
+   const n=grading()==='right'?0:grading()==='wrong'?15:mistakes(book,d).length;
+   popup('调试砸蛋',`<div class="simulation"><label>第 ${d+1} 天 · 模拟错题数
+   <select id="miss-count">${Array.from({length:16},(_,i)=>`<option value="${i}" ${i===n?'selected':''}>${i} 题 · ${45-i*2} 分钟</option>`).join('')}</select></label>
+   <button id="simulate" class="primary">集齐三锤 · 重新砸蛋</button>
+   ${last?'<button id="simulate-week">直接测试每周特殊蛋</button><small>本周前六天模拟全对。修复时可切换到全部算对。</small>':''}</div>`);
+   function run(weekly){
+     const x=state(),errors=+$('#miss-count').value;
+     for(let day=last?w*7:d;day<=d;day++){
+       const record=(book.holidayRewards??={})[day]={medals:{},finished:{},misses:{}};
+       for(let s=0;s<3;s++){
+         const key=pathsFor(day,s)[0][0];
+         (book[key]??={}).done=record.finished[s]=localDate();
+         const wrong=day===d?Math.min(5,Math.max(0,errors-5*s)):0;
+         record.medals[s]=wrong?'silver':'gold';
+         for(let i=0;i<wrong;i++)(record.misses[s]??={})['q'+i]=true;
+       }
+       const opened=day<d||weekly;
+       (x.rescues??={})[day]={step:opened?4:0,hits:opened?3:0};
+       if(opened)(x.claims??={})[day]={minutes:minutes(book,day),date:localDate()};
+       else delete x.claims?.[day];
+     }
+     if(last){delete x.special?.[d];delete x.summoned?.[guardians[w].id]}
+     save();map(d);challenge(d);
+   }
+   $('#simulate').onclick=()=>run(false);
+   if(last)$('#simulate-week').onclick=()=>run(true);
+ }
  function level(d,pos){
 
   const middle=!pos,side=middle?'center':pos<0?'prev':'next';
@@ -156,7 +186,7 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
    atlas(n);
  }
  function tabs(active){
-   root.insertAdjacentHTML('beforeend',`<nav class="dock" aria-label="主导航"><button id="home-tab">${art('compass')}探险</button><button id="free">${art('lantern')}加练</button><button id="mine">${art('bot')}我的</button></nav>`);
+   root.insertAdjacentHTML('beforeend',`<nav class="dock" aria-label="主导航"><button id="home-tab">${art('compass')}探险</button><button id="free">${art('lantern')}问答</button><button id="mine">${art('bot')}我的</button></nav>`);
    $('#'+active).setAttribute('aria-current','page');
    $('#home-tab').onclick=()=>atlas();
    $('#free').onclick=free;
@@ -173,12 +203,19 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
     <button id="stars">${art('medal')}成就馆</button>
     <button id="settings">${art('compass')}设置</button></div></section>`;
    $('.personal').style.setProperty('--avatar','url("'+icon(bot())+'")');
-   accountButton();tabs('mine');scrollTo(0,0);
+   if(!debug)accountButton();tabs('mine');scrollTo(0,0);
    $('#bag').onclick=pack;$('#history').onclick=()=>log(true);$('#stars').onclick=trophies;
    $('#settings').onclick=settings;
  }
+ if(debug){
+   const button=document.createElement('button');
+   button.id='lab-mode';button.textContent='调试';
+   button.onclick=()=>debugSettings(popup);document.body.append(button);
+ }
  function settings(){
-   popup('设置',`<div class="audio-prefs">${[['sound','背景音乐'],['speech','神兽语音'],['thunder','天罚音效']].map(([key,label])=>`<label>${label}<input type="checkbox" data-sound="${key}" ${(key==='sound'?state().sound:state()[key]!==false)?'checked':''}></label>`).join('')}</div>`);
+   popup('设置',`<div class="audio-prefs">${[['sound','背景音乐'],['speech','神兽语音'],['thunder','天罚音效'],['readAnswers','问答自动朗读']].map(([key,label])=>`<label>${label}<input type="checkbox" data-sound="${key}" ${(key==='sound'?state().sound:state()[key]!==false)?'checked':''}></label>`).join('')}<button id="ai-settings">AI 设置　›</button><button id="debug-settings">调试设置${debug?' · 已开启':''}　›</button></div>`);
+   $('#ai-settings').onclick=()=>aiSettings();
+   $('#debug-settings').onclick=()=>debugSettings(popup);
    all('[data-sound]').forEach(b=>b.onchange=()=>{state()[b.dataset.sound]=b.checked;save();sound()});
  }
  function pack(){
@@ -202,10 +239,11 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
      day:d,week:world,now:now(),steps:names.map((_,s)=>steps(d,s)),done:names.map((_,s)=>completed(d,s)),
      summon:weekly(d)&&!!state().claims?.[d],canOpen:count(d)===3,rescued:!pending(d)&&count(d)===3,available:unlocked,pending:days.filter(pending),
      companion,bot:bot(),
-     enter:openStudy,go,chest:()=>challenge(d),detail,atlas:()=>atlas(d),trophies,
+     enter:openStudy,go,chest:()=>debug?simulate(d):challenge(d),detail,atlas:()=>atlas(d),trophies,
      inspect:()=>beasts.inspect(companion)
    });
  }
+
  function accountButton(){
    $('#route-account').innerHTML='<button class="leave" id="parent">'+(needsLogin()?'账号登录':'账号管理')+'</button>';
    $('#parent').onclick=()=>account(()=>{selected=now();profile()});
@@ -216,5 +254,5 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
   }
  });
  function quiet(d){beasts.hush();selected=d;scenery(d);document.body.classList.remove('exploring');music(world,false)}
- return {beasts,profile,tabs,steps,challenge,map,quiet,atlas,bot,stars,showLock};
+ return {beasts,aiSettings,profile,tabs,steps,challenge,map,quiet,atlas,bot,stars,showLock};
 }

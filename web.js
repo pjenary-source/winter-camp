@@ -1,3 +1,4 @@
+import {debug} from './debug.js';
 import {currentProgress, currentSettings, gradeShared, needsLogin, onSyncChange, queueProgress, saveSharedSettings, signedIn, signIn, signOut, syncAvailable, syncNow, syncStatus} from './sync.js';
 
 const storeKey='winter-camp-2026:'+new URL('.',import.meta.url).pathname;
@@ -21,7 +22,8 @@ export function todayStr(){
 }
 const MODEL='gpt-6.2-sol';
 const EFFORT='high';
-const aiKey=storeKey+':parent';
+const aiKey=storeKey+(debug?':test-parent':':parent');
+const aiStorage=()=>debug?sessionStorage:localStorage;
 function readConfig({baseUrl,key}){
  if(![baseUrl,key].every(s=>typeof s==='string'&&s.trim()&&!/[\r\n]/.test(s)))throw Error();
  const url=new URL(baseUrl.trim());
@@ -32,7 +34,7 @@ function readConfig({baseUrl,key}){
 }
 let remembered=false;
 try{
- const stored=localStorage.getItem(aiKey);
+ const stored=aiStorage().getItem(aiKey);
  if(stored){config=readConfig(JSON.parse(stored));remembered=true}
 }catch{ /* AI is optional even when browser storage is unavailable. */ }
 export const configured=()=>signedIn()?!!currentSettings():!!config;
@@ -44,7 +46,7 @@ export async function restoreAccount(refresh){
 
 export function account(refresh=()=>{}){
  const modal=document.querySelector('#popup');
- modal.innerHTML=`<div class="row"><h2>账号管理</h2><div class="account-actions"><button id="account-ai-settings" type="button" aria-label="AI 点评设置" title="AI 点评设置">⚙</button><button id="dismiss" aria-label="关闭">×</button></div></div>
+ modal.innerHTML=`<div class="row"><h2>账号管理</h2><div class="account-actions"><button id="dismiss" aria-label="关闭">×</button></div></div>
  <div class="web-settings">
  ${!syncAvailable?'<p>此版本暂未连接账号服务，学习进度保存在当前浏览器。</p>':
  !needsLogin()?`<p>${syncStatus()}</p><div class="row"><button class="primary" id="sync-now">立即同步</button><button id="logout">退出登录</button></div>`:
@@ -56,7 +58,6 @@ export function account(refresh=()=>{}){
  const el=id=>modal.querySelector('#'+id);
  const message=el('account-message');
  el('dismiss').onclick=()=>modal.close();
- el('account-ai-settings').onclick=()=>settings(refresh);
  const run=async(action,after)=>{
    const buttons=[...modal.querySelectorAll('button:not(#dismiss)')];
    buttons.forEach(button=>button.disabled=true);
@@ -76,7 +77,7 @@ export function account(refresh=()=>{}){
      const pending=signIn(el('family-user').value.trim(),password.value).then(async()=>{
        if(!currentSettings()&&config){
          await saveSharedSettings({baseUrl:config.baseUrl,key:config.key},true);
-         localStorage.removeItem(aiKey);
+         aiStorage().removeItem(aiKey);
          config=null;remembered=false;
        }
      });
@@ -87,22 +88,22 @@ export function account(refresh=()=>{}){
  if(!modal.open)modal.showModal();
 }
 
-function settings(refresh){
+export function aiSettings(refresh=()=>{}){
  const modal=document.querySelector('#popup');
  const cloud=signedIn();
- modal.innerHTML=`<div class="row"><h2>AI 点评设置</h2><div class="account-actions"><button id="back-to-account" type="button">返回账号管理</button><button id="dismiss" aria-label="关闭">×</button></div></div>
+ modal.innerHTML=`<div class="row"><h2>AI 设置</h2><div class="account-actions"><button id="dismiss" aria-label="关闭">×</button></div></div>
  <div class="web-settings">
- <p id="model-status"></p>
+ ${debug?'<p>仅在当前标签页配置测试 API，家庭配置保持不变。</p>':''}<p id="model-status"></p>
  <label>Base URL<input id="base-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://api.openai.com/v1"></label>
  <label>API Key<input id="api-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="填写专用限额密钥"></label>
- <p class="fixed-model">点评模型　${MODEL} · 高推理</p>
- ${cloud?'<small>保存后，同一家庭账号下的设备都能使用 AI 点评。密钥由同步服务保管。</small>':
+ <p class="fixed-model">问答与点评模型　${MODEL} · 高推理</p>
+ ${cloud?'<small>保存后，同一家庭账号下的设备都能使用 AI 问答与点评。密钥由同步服务保管。</small>':
  '<label class="remember"><input type="checkbox" id="remember">在此设备记住</label><small>勾选后，密钥保存在此浏览器。未勾选时刷新即清除。</small>'}
  ${syncAvailable&&!cloud?'<small>想在各设备使用同一份 AI 设置，请先到「账号管理」登录。</small>':''}
  <p id="model-check" role="status"></p>
  <div class="row"><button id="enable" class="primary">保存设置</button><button id="forget">清除配置</button></div>
- <details><summary>如何使用 AI 点评？</summary>
- <p>填写 OpenAI 兼容服务地址，系统会自动补上 /chat/completions。只在提交点评时向该服务发送题目、评分点和回答。未启用也能打卡。</p></details></div>`;
+ <details><summary>如何使用 AI 问答与点评？</summary>
+ <p>填写 OpenAI 兼容服务地址，系统会自动补上 /chat/completions。点评发送题目、评分点和回答。问答发送提问、年级、科目和相关薄弱知识点。未启用也能打卡。</p></details></div>`;
  const el=id=>modal.querySelector('#'+id);
  const status=el('model-status'),base=el('base-url'),secret=el('api-key'),remember=el('remember'),check=el('model-check'),forget=el('forget');
  function update(){
@@ -114,7 +115,6 @@ function settings(refresh){
    forget.hidden=!current;
  }
  el('dismiss').onclick=()=>modal.close();
- el('back-to-account').onclick=()=>{secret.value='';account(refresh)};
  modal.addEventListener('close',()=>{secret.value=''},{once:true});
  base.oninput=()=>{
    secret.placeholder=base.value.trim()===(cloud?currentSettings()?.baseUrl:config?.baseUrl)?'留空保留原密钥':'请为该地址填写密钥';
@@ -127,7 +127,7 @@ function settings(refresh){
        if(!set&&next.baseUrl!==currentSettings()?.baseUrl)throw Error('更换地址需要重新输入密钥。');
        el('enable').disabled=forget.disabled=true;
        await saveSharedSettings({baseUrl:next.baseUrl,...(set&&{key:set})});
-       try{localStorage.removeItem(aiKey)}catch{ /* Optional cleanup. */ }
+       try{aiStorage().removeItem(aiKey)}catch{ /* Optional cleanup. */ }
        config=null;remembered=false;
        secret.value='';refresh();modal.close();
      }catch(error){check.textContent=error.message||'请填写有效的 HTTPS 地址和密钥。'}
@@ -140,8 +140,8 @@ function settings(refresh){
      next=readConfig({baseUrl:base.value,key});
    }catch{check.textContent='请填写 HTTPS 服务地址和密钥。更换地址需要重新输入密钥。';return}
    try{
-     if(remember.checked)localStorage.setItem(aiKey,JSON.stringify(next));
-     else if(remembered)localStorage.removeItem(aiKey);
+     if(remember.checked)aiStorage().setItem(aiKey,JSON.stringify(next));
+     else if(remembered)aiStorage().removeItem(aiKey);
    }catch{check.textContent='无法更改浏览器存储，请确认已允许保存网站数据。';return}
    secret.value='';config=next;remembered=remember.checked;
    refresh();modal.close();
@@ -152,16 +152,19 @@ function settings(refresh){
      catch(error){check.textContent=error.message}
      return;
    }
-   try{if(remembered)localStorage.removeItem(aiKey)}
+   try{if(remembered)aiStorage().removeItem(aiKey)}
    catch{check.textContent='无法删除，请在浏览器设置中清除此网站数据。';return}
    config=null;remembered=false;update();refresh();check.textContent='已清除模型配置，学习进度保留。';
  };
  update();if(!modal.open)modal.showModal();
 }
 export async function requestTextAssessment(messages){
- if(signedIn())return parseAssessment(await gradeShared(messages));
+ return parseAssessment(await requestText(messages));
+}
+export async function requestText(messages){
+ if(signedIn())return gradeShared(messages);
  const current=config;
- if(!current)throw Error('请在「账号管理」中填写 AI 点评设置。');
+ if(!current)throw Error('请在「我的 → 设置」中填写 AI 设置。');
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),180000);
  try{
@@ -177,7 +180,7 @@ export async function requestTextAssessment(messages){
    if(!response.ok)throw Error('点评请求未成功（HTTP '+response.status+'），请检查配置或额度。');
    const body=await response.json();
    const text=body.choices?.[0]?.message?.content;
-   return parseAssessment(text);
+   return text;
  }finally{clearTimeout(timer)}
 }
 
