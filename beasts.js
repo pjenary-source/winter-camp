@@ -1,3 +1,4 @@
+import {rewardAudio} from './actors.js';
 import {icon,media,image} from './media.js';
 import {beastLines} from './beast-lines.js';
 import {names,pathsFor} from './calendar.js';
@@ -56,8 +57,8 @@ export function constellation({state,save,count,steps,popup,close,refresh,bot,ch
  const stage=d=>count(d)===3?(state().rescues?.[d]?.step??4):-1;
  const gathered=w=>chapter(w).filter(it=>stage(it.d)>=4).length;
  // All-legacy weeks were awarded automatically. Only new rescues require a summon.
- const summonable=w=>gathered(w)===7&&chapter(w).some(it=>state().rescues?.[it.d])&&!state().summoned?.[guardians[w].id];
- const owns=item=>item.major?gathered(item.w)===7&&!summonable(item.w):stage(item.d)>=4;
+ const summonable=w=>chapter(w).every(it=>count(it.d)===3)&&chapter(w).some(it=>state().rescues?.[it.d])&&!state().summoned?.[guardians[w].id];
+ const owns=item=>item.major?!!state().summoned?.[item.id]||gathered(item.w)===7&&!summonable(item.w):stage(item.d)>=4;
  function summon(w){
    if(!summonable(w))return;
    (state().summoned??={})[guardians[w].id]=true;save();
@@ -72,7 +73,7 @@ export function constellation({state,save,count,steps,popup,close,refresh,bot,ch
    const picked=all.find(it=>it.id===state().guide);
    if(picked&&owns(picked))return picked;
    // A fresh hatch travels with the player from the following day.
-   const prior=mansions.slice(0,d).findLast(owns);
+   const prior=mansions.slice(0,d+1).findLast(owns);
    if(!prior)return null;
    return prior.d%7===6&&owns(guardians[prior.w])?guardians[prior.w]:prior;
  };
@@ -107,38 +108,27 @@ export function constellation({state,save,count,steps,popup,close,refresh,bot,ch
    clip.onended=hush;clip.onerror=failed;
    clip.play().catch(failed);
  }
- function book(w){
+ function book(w,container){
    stopViewer();hush();
-   const main=guardians[w];
-   const entries=[...chapter(w),main];
-   const num=mansions.filter(owns).length;
-   popup('神兽图鉴',`<section class="star-book" data-palace="${w}">
-     <div class="row"><b>星宿 ${num} / 28　四象 ${guardians.filter(owns).length} / 4</b><button id="auto-guide">${state().guide?'恢复自动同行':'自动同行中'}</button></div>
-     <div class="palaces">${guardians.map(g=>`<button data-chapter="${g.w}" aria-pressed="${w===g.w}">${g.name}<small>${chapter(g.w).filter(owns).length} / 7</small></button>`).join('')}</div>
-     <div class="star-grid">${entries.map((it,i)=>`<button data-star="${i}" class="${it.major?'chief':''} ${owns(it)?'owned':''}"><small>${it.major?it.palace+'守护':'第 '+(it.d+1)+' 天'}</small>${owns(it)?picture(it):egg(it.major?0:Math.max(0,stage(it.d)-1))}<b>${it.major&&summonable(w)?'召唤本尊':it.name}</b>${it.major?'':'<small>'+(owns(it)?'✓ ':'')+main.parts[i]+'</small>'}</button>`).join('')}</div>
-     <p id="origin" role="status">${owns(main)?'七宿已齐，'+main.name+'已现身。':summonable(w)?'七个部位已集齐，点金色卡片召唤'+main.name+'。':'集齐七个部位，召唤'+main.palace+main.name+'。'}点卡片查看原型。</p>
-   </section>`);
-   $('#auto-guide').onclick=()=>{delete state().guide;save();refresh();book(w)};
-   $('#popup').querySelectorAll('[data-chapter]').forEach(b=>b.onclick=()=>book(+b.dataset.chapter));
-   $('#popup').querySelectorAll('[data-star]').forEach(b=>b.onclick=()=>{
-     const item=entries[+b.dataset.star];
-     if(item.major&&summonable(w))return challenge(w*7+6);
-     if(owns(item))return inspect(item);
-     $('#origin').textContent=item.note+' '+(item.major?'集齐本章七宿后唤醒。':'第 '+(item.d+1)+' 天完成三科，打开宝箱救回伙伴。');
-     $('#origin').scrollIntoView({block:'nearest'});
-   });
+   const entries=all.filter(owns);
+   const html=`<section class="star-book"><div class="row"><b>已收集 ${entries.length} / 32</b><button id="auto-guide">${state().guide?'恢复自动同行':'自动同行中'}</button></div>
+   ${entries.length?'':'<p>打通三条小路，砸开第一枚神兽蛋吧！</p>'}
+   <div class="star-grid">${entries.map((it,i)=>`<button data-star="${i}" class="owned ${it.major?'chief':''}">${picture(it)}<b>${it.name}</b></button>`).join('')}</div></section>`;
+   if(container)container.innerHTML=html;else popup('神兽背包',html);
+   $('#auto-guide').onclick=()=>{delete state().guide;save();if(container)book(w,container);else{refresh();book(w)}};
+   (container||$('#popup')).querySelectorAll('[data-star]').forEach(b=>b.onclick=()=>inspect(entries[+b.dataset.star]));
  }
  function inspect(item){
    hush();
    const w=item.w,g=guardians[w];
    popup(item.major?'四象守护':'二十八星宿',`<section class="star-detail" data-palace="${w}">
-    <small>${g.palace}${item.major?'七宿 · 守护神':g.name+' · 第 '+(item.d+1)+' 天'}</small>
+    <small>${g.palace}${item.major?'七宿 · 守护神':' · 第 '+(item.d+1)+' 天'}</small>
     <h2>${item.name}</h2><div class="spin-portrait">${picture(item,true)}</div>
     <button id="spin">旋转查看 3D</button>
-    <p>${item.note}${item.major?'':'　'+g.name+' · '+g.parts[item.d%7]}</p>
+    <p>${item.note}${item.major?'':'　'+g.parts[item.d%7]}</p>
     <div class="line">「${beastLines[item.id][0]}」</div>
     <div class="row"><button id="listen-beast">▷ 出场</button><button id="lead-beast">▷ 同行</button></div>
-    <div class="row"><button id="album-back">‹ 返回图鉴</button><button id="follow" class="primary">${state().guide===item.id?'已选为伙伴':'带它同行'}</button></div>
+    <div class="row"><button id="album-back">‹ 返回背包</button><button id="follow" class="primary">${state().guide===item.id?'已选为伙伴':'带它同行'}</button></div>
    </section>`);
    const spin=$('#spin'),stage=$('.spin-portrait');
    spin.onclick=async()=>{
@@ -156,43 +146,25 @@ export function constellation({state,save,count,steps,popup,close,refresh,bot,ch
        if(!session.signal.aborted){stopViewer();spin.textContent='3D 未加载 · 重试'}
      }
    };
-   $('#album-back').onclick=()=>book(w);
+   $('#album-back').onclick=()=>$('#pack-page')?close():book(w);
    $('#follow').onclick=()=>{stopViewer();state().guide=item.id;save();close();refresh()};
    for(const [i,s] of ['#listen-beast','#lead-beast'].entries()){
      const b=$(s);
      b.onclick=()=>{$('.star-detail .line').textContent='「'+beastLines[item.id][i]+'」';play(item,i,b)};
    }
  }
- function hatch(d){
-   const item=mansions[d],chief=guardians[item.w],n=count(d),done=owns(item),rank=stage(d);
-   const headline=done?item.name+' · 已救回':rank>0?'灵蛋待孵化':rank===0?'宝箱已开启':'已点亮 '+n+' / 3 条路';
-   return `<section class="incubator" data-palace="${item.w}" data-stage="${n}">
-     <button id="view-egg" aria-label="${done?item.name:'今日宝箱'}">${done?picture(item):rank>0?egg(rank-1):'<img src="'+icon('chest')+'" alt="宝箱">'}</button>
-     <div class="journey"><div><b>${headline}</b><strong>${total(d)} / 15 步</strong></div>${trail(d)}</div>
-     <button id="album">神兽图鉴 ›</button>
-     ${rank>=0?`<button id="open-rescue">${summonable(item.w)?'召唤'+chief.name+'本尊':done?'重温今日冒险':rank>0?'敲开灵蛋':'前往宝箱关卡'}　›</button>`:''}
-     ${d%7===6&&owns(chief)?`<button id="guardian">${picture(chief)}<span>七宿集齐 · ${chief.name}降临</span></button>`:''}
-     ${done||companion(d)?'<div class="greeting"><span></span><button id="voice-beast">▷ 听声音</button></div>':''}
-   </section>`;
- }
- function bind(d){
-   const item=mansions[d],complete=owns(item);
-   $('#album').onclick=()=>book(item.w);
-   $('#view-egg').onclick=()=>complete?inspect(item):challenge(d);
-   if($('#open-rescue'))$('#open-rescue').onclick=()=>challenge(d);
-   if($('#guardian'))$('#guardian').onclick=()=>inspect(guardians[item.w]);
-   const line=$('.greeting span');
-   if(!line)return;
-   const speaker=complete?item:companion(d),lead=!complete;
-   line.textContent=speaker.name+'　'+beastLines[speaker.id][+lead];
-   const button=$('#voice-beast');
-   button.onclick=()=>play(speaker,lead,button);
+ function narrate(item,line){
+   hush();
+   if(state().speech===false)return;
+   const clip=voice=new Audio(rewardAudio(item.id+'-'+line+'.mp3'));
+   clip.onended=clip.onerror=hush;
+   clip.play().catch(()=>{});
  }
  function update(d){
    const display=$('.panel .daily-steps');
    if(display)display.innerHTML=trail(d)+`<b>${total(d)} / 15 步</b>`;
  }
- return {guide,companion,hatch,bind,book,inspect,hush,trail,total,update,
+ return {guide,companion,narrate,book,inspect,hush,trail,total,update,
    earned:d=>{(state().rescues??={})[d]??={step:0}},stage,advance,owns,gathered,summonable,summon,allies:()=>all.filter(owns),
    tally:()=>mansions.filter(owns).length+guardians.filter(owns).length};
 }

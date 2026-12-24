@@ -1,13 +1,15 @@
+import {optionalQuestion} from './reward-practice.js';
 import {icon,media} from './media.js';
-import {optionsFor,covered,plan,guideHTML} from './mixed.js';
+import {optionsFor,plan,guideHTML} from './mixed.js';
 import {worlds} from './landscape.js';
 import {taskKey as id,stepsFor,taskFor,editions,evaluate,firstRight,typed} from './attempts.js';
 import {workshops,kitName} from './workshop.js';
-import {subjects,names,phases} from './course.js';
+import {subjects,names} from './course.js';
 import {focus,previousFocus,lessonId} from './focus.js';
 import {assess} from './grading.js';
-import {holidayMinutes, rewardRecord, beginReward, recordMiss, finishReward, rewardDate, subjectMedal, rewardBreakdown, dateBreakdown, dateReward} from './rewards.js';
-import {bonusQuestions} from './reward-practice.js';
+import {rewardRecord,beginReward,recordMiss,finishReward} from './rewards.js';
+import {received,optionalMinutes,claimed,completion,mistakes,weekErrors,minutes} from './journey.js';
+import {speakToText,handwrite} from './input.js';
 import {briefings,briefingFor,transferQuestion} from './transfer.js';
 import {saveState,todayStr,configured} from './web.js';
 export function createStudy({book,game,completed,count,now,unlocked,lock,returnHome}){
@@ -90,71 +92,74 @@ function previewMix(d,s,t,v){
  const bank=optionsFor(d,s);
  return schedule(d,s,t,v).map(i=>bank[i].skill).join(' · ');
 }
-const taskActions={
- start:['开始挑战','<path fill="currentColor" stroke-width="2" d="M6 4L20 12 6 20Z"/>'],
- resume:['继续挑战','<path d="m4 6 6 6-6 6m10-12 6 6-6 6"/>'],
- review:['回顾挑战','<circle cx="12" cy="12" r="10" fill="#09815f" stroke="none"/><path stroke="white" stroke-width="2.6" d="m7 12 3.4 3.4L17 9"/>'],
- lab:['先做实验','<path stroke-width="2.4" d="M8 3h8m-6 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8"/>'],
- correct:['继续订正','<path stroke-width="2.6" d="M4 5v6h6M4 11a8 8 0 1 1 1 6"/>'],
- grading:['正在点评…','<circle cx="12" cy="12" r="9" stroke-width="2.4"/><path stroke-width="2.4" d="M12 7v5l3 2"/>'],
- pending:['继续点评','<path stroke-width="2.4" d="M4 4h16v13H9l-5 4ZM8 9h8m-8 4h4"/>']
-};
-function taskButton(s,v,due,done){
- let state='start';
- if(done)state='review';
- else if(due)state='lab';
- else if(requiredRoute(day,s))state='correct';
- else if(active.has(v))state='grading';
- else if(v.pending)state='pending';
- else if(v.draft||v.attempts||v.time||v.writing||v.mix)state='resume';
- const [label,icon]=taskActions[state];
- return `<button data-task="${s}" data-state="${state}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">${icon}</svg>${label}</button>`;
+function camp(){
+ const week=Math.floor(day/7),n=count(day),won=received(book,day);
+ screen(`<div class="camp"><section class="hero"><h1>第 ${day+1} 天 · 任务营地</h1>
+ <div class="row"><h2>${n} / 3 科 ${game.stars(day)}</h2><b>${days.filter(d=>count(d)===3).length} / 28 天</b></div></section>
+ <div class="week">${worlds.map((name,i)=>`<button data-day="${i*7}" class="${i===week?'on':''}" ${lock(i*7)}>${name}</button>`).join('')}</div>
+ <div class="days">${days.slice(week*7,week*7+7).map(d=>`<button class="${count(d)===3?'done ':''}${d===day?'on':''}" data-day="${d}" ${lock(d)}>${d+1}</button>`).join('')}</div>
+ <div class="camp-report">${subjects.map((course,s)=>`<section><b>${names[s]}　${course[day].title}</b><small>${previewMix(day,s,course[day],book[id(day,s)])}</small><strong>${completed(day,s)?'✓ 已打卡　🔨':game.steps(day,s)+' / 5 关'}</strong></section>`).join('')}
+ <p>每天 15 题，每题 3 分钟。首次答错扣 2 分钟，订正不重复扣。加练每科再加 2 分钟，每章第 7 天可额外领取 15 分钟。</p>
+ <b>${n===3?(completion(book,day)||'已完成')+' · 错 '+mistakes(book,day).length+' 题 · '+(claimed(book,day)?'已领 '+won+' 分钟':'打卡待领 '+minutes(book,day)+' 分钟，加练已领 '+optionalMinutes(book,day)+' 分钟'):'已获得 '+n+' 把锤子'}</b>
+ <button id="resume" class="primary">${n===3?'返回':game.beasts.total(day)?'继续':'开始'} · 探索地图</button></div></div>`);
+ root.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>visit(+b.dataset.day,camp));
+ $('#resume').onclick=home;
 }
-function overview(){
- const week=Math.floor(day/7), total=days.filter(d=>count(d)===3).length;
- screen(`<div class="camp">
- <section class="hero">
- <button id="chapters">第 ${week+1} 章　${worlds[week]} ﹀</button>
- <h1>${total===28?'雪岭之旅，圆满收官！':'第 '+(day+1)+' 天的探险任务'}</h1>
- <div class="row"><h2>${count(day)===3?'三科已打卡':count(day)+' / 3 科'}${game.stars(day)}</h2>
- <b>已点亮 ${total} / 28 天</b></div></section>
- <div class="week" hidden>${phases.map((phase,i)=>`<button class="${i===week?'on':''}" data-day="${i*7}" ${lock(i*7)}>${worlds[i]} · ${phase}</button>`).join('')}</div>
- <div class="days">${days.slice(week*7,week*7+7).map(d=>`<button class="${count(d)===3?'done ':''}${d===day?'on':''}" data-day="${d}" ${lock(d)} aria-label="第${d+1}天，${unlocked(d)?'已完成'+count(d)+'科':'未解锁'}">${d+1}</button>`).join('')}</div>
- ${game.beasts.hatch(day)}
- <div class="tasks">${subjects.map((course,s)=>{
- const t=course[day],v=book[id(day,s)]||{},done=completed(day,s);
- const lesson=focus[day], guided=book[lessonId(day)]||{};
- const type=t.film?'3D 影片':!t.steps?'口述解答':t.steps[0].pinyin?'独立注音':t.steps[0].audio?'听力挑战':t.steps.some(q=>q.fill)?'独立填空':'互动挑战';
- const due=assigned(day,s);
- const extra=lesson.subject===s?`<button class="alternate" data-focus>${art('lantern')}${guided.done?'回顾':guided.answers?'继续':'小课'} · ${lesson.title}</button>`:'';
- return `<section class="task t${s}">
-  <div class="badge-scene">${art(icons[s],'subject-art')}<span class="tag">${names[s]}</span>${art('star',done?'earned':'unlit')}</div>
-  <div class="mission-copy"><h2>${t.title}</h2><small>${due?'先做实验 · ':''}共 5 题 · ${type} ${covered(t)} 题</small>
-    <div class="mix-list">${previewMix(day,s,t,v)}</div></div>
-  ${taskButton(s,v,due,done)}${extra}</section>`;
- }).join('')}</div>
- <div class="plan-note">每天每科 5 题 · 综合口述算 1 题 · 补题另计</div>
- ${guideHTML()}
- ${rewardCard()}
- <div class="camp-tools"><h3>探险实验室 · ${names.some((_,s)=>assigned(day,s))?'其余选练':'自由选练'}</h3>${lab.bar()}</div>
- <footer><span>${count(day)<3?'还差'+names.filter((_,s)=>!completed(day,s)).join('、')+(day===27?'，完成即可结营':'，打卡后解锁第 '+(day+2)+' 天'):day===27?'全部关卡已完成':'第 '+(day+2)+' 天已解锁'}</span>
- ${day%7===6?'<button id="prize">装扮挑战</button>':''}
- ${day+1<now()?'<button id="today">回到当前关</button>':''}
- ${day<27?`<button id="tomorrow" ${lock(day+1)}>下一天 ›</button>`:''}</footer></div>`);
- game.beasts.bind(day);
- $('#chapters').onclick=()=>{const menu=$('.week');menu.hidden=!menu.hidden};
- root.querySelectorAll('[data-kit]').forEach(b=>{
-   const kit=+b.dataset.kit,plan=labPlan.find(p=>p.d===day&&p.kit===kit&&assigned(day,p.s));
-   if(plan){b.classList.add('required-kit');b.insertAdjacentHTML('beforeend','<strong>必做</strong>')}
-   b.onclick=()=>plan?openTask(plan.s):lab.launch(kit,day);
+function free(){
+ day=now();
+ const pending=days.flatMap(d=>names.map((name,s)=>({d,s,name,entry:book.optional?.[d]?.[s]})))
+   .filter(({d,entry})=>d<day&&entry?.passed&&!entry.claimed);
+ screen(`<section class="personal extra-page"><h1>加练</h1>
+ <div class="summary">${art('lantern')}<div><h2>第 ${day+1} 天　已领 ${optionalMinutes(book,day)} / 6 分钟</h2>自由参加，每科 +2 分钟，可重试</div></div>
+ <div class="options">${names.map((name,s)=>{
+   const v=book.optional?.[day]?.[s];
+   return `<button data-extra="${day}-${s}">${art(icons[s])}${name}<small>${v?.claimed?'✓ 已领 2 分钟 · 回顾':v?.passed?'领取 2 分钟':'+2 分钟'}</small></button>`;
+ }).join('')}${pending.map(({d,s,name})=>`<button data-extra="${d}-${s}">第 ${d+1} 天 · ${name}　待领取</button>`).join('')}</div>
+ <details class="options"><summary>自由实验 · 不计奖励</summary>${lab.bar()}</details></section>`);
+ root.querySelectorAll('[data-kit]').forEach(b=>b.onclick=()=>lab.launch(+b.dataset.kit,day));
+ root.querySelectorAll('[data-extra]').forEach(b=>b.onclick=()=>optional(...b.dataset.extra.split('-').map(Number)));
+ game.tabs('free');
+}
+function optional(d,s){
+ const entry=((book.optional??={})[d]??={})[s]??={};
+ const review=!!entry.claimed;
+ day=d;
+ function collect(){
+   if(entry.passed&&!entry.claimed){entry.claimed=todayStr();saveState()}
+   free();
+ }
+ function reward(){
+   panel(names[s]+' · 加练奖励',`<div class="loot"><h1>第 ${d+1} 天 · ${names[s]}加练完成</h1><strong>★　+2 分钟　★</strong><button class="primary" id="take-extra">领取奖励</button></div>`);
+   $('#take-extra').onclick=collect;
+ }
+ if(entry.passed&&!review)reward();
+ else{
+   if(d!==now()&&!review)return free();
+   practiceQuestion(names[s]+' · 加练',review?'加练回顾 · 已领取':'加练挑战 · +2 分钟',optionalQuestion(d,s),true,ok=>{
+     if(!ok||review)return;
+     entry.passed=todayStr();saveState();
+     $('#next').textContent='领取奖励';
+     $('#next').insertAdjacentHTML('beforebegin','<div class="loot"><strong>★　+2 分钟　★</strong></div>');
+   },review?free:collect);
+ }
+ $('.daily-steps')?.remove();
+ const link=$('#explore'),label=link.innerHTML;
+ link.textContent='‹ 返回加练';link.onclick=free;
+ cleanup=()=>{link.innerHTML=label;link.onclick=home};
+}
+function repair({d,s,key,id:uid}){
+ const route=book.holidayRewards[d]?.requiredRoute?.[s];
+ const t=route?.startsWith('focus-')?focus[d]:subjects[s][d];
+ const q=key.startsWith('mix')?optionsFor(d,s)[+key.slice(3)].again:
+   key.startsWith('q')&&t.steps?.[+key.slice(1)]||transferQuestion(d,s,t)||optionsFor(d,s)[0].again;
+ const record=book.expedition.special[day];
+ practiceQuestion(names[s]+' · 修复神兽','第 '+(d+1)+' 天 · 错题修复',q,true,ok=>{
+   if(ok){(record.repairs??={})[uid]=true;saveState()}
+ },()=>{
+   const next=weekErrors(book,Math.floor(day/7)).find(e=>!record.repairs?.[e.id]);
+   if(next)return repair(next);
+   home();game.challenge(day);
  });
- root.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>visit(+b.dataset.day,overview));
- root.querySelectorAll('[data-task]').forEach(b=>b.onclick=()=>openTask(+b.dataset.task));
- $('[data-focus]').onclick=()=>openFocus();
- root.querySelectorAll('[data-bonus]').forEach(b=>b.onclick=()=>openBonus(b.dataset.bonus));
- if(root.querySelector('#today'))$('#today').onclick=()=>visit(now(),overview);
- if($('#prize'))$('#prize').onclick=()=>game.treasure(week);
- if($('#tomorrow'))$('#tomorrow').onclick=()=>visit(day+1,overview);
 }
 function meter(index,total){
  return `<div class="checkpoint"><div>${Array.from({length:total},(_,i)=>`<i class="${i<index?'passed':i===index?'current':''}"></i>`).join('')}</div><b>${index+1} / ${total}</b></div>`;
@@ -170,7 +175,7 @@ function panel(label,body){
    $('.panel .paper').insertAdjacentHTML('afterbegin','<div class="daily-steps"></div>');
    game.beasts.update(day);
  }
- $('#back').onclick=overview;
+ $('#back').onclick=home;
 }
 function openTask(s,version){
  const route=requiredRoute(day,s);
@@ -219,7 +224,7 @@ function mark(v,d,s,firstPerfect=false){
 }
 function celebrate(){
  const badge=document.createElement('div');badge.className='won-star';
- badge.innerHTML=art('star')+(count(day)<3?('已打通 '+count(day)+' 条路')+' · 本次打卡 +1 星':'三科完成 · 今日奖励 '+dateReward(book,todayStr())+' 分钟 · 去开宝箱吧！');
+ badge.innerHTML=art('star')+(count(day)<3?'获得一把锤子 · '+count(day)+' / 3':'三把锤子已集齐 · 回地图砸蛋吧！');
  badge.setAttribute('role','status');root.append(badge);
  setTimeout(()=>badge.remove(),1850);
 }
@@ -305,7 +310,7 @@ function quiz(task,v,label,i,route){
    if(q.strip&&!solved&&$('#strip').hidden){
      $('#strip').hidden=false;splitExperiment(q.strip,v);
    }
-   if(penalty)info.append('　首次答错扣 1 分钟；看提示订正，后面有一道同类补题。');
+   if(penalty)info.append('　首次答错扣 2 分钟；看提示订正，后面有一道同类补题。');
    const plan=!solved&&!completed(day,s)&&task===subjects[s][day]&&!book[labKey(day,s)]?.passed&&labPlan.find(p=>p.d===day&&p.s===s&&p.when?.(q));
    if(plan){
      book[labKey(day,s)]={kit:plan.kit,due:true};
@@ -330,11 +335,11 @@ function quiz(task,v,label,i,route){
      const next=$('#next');next.hidden=false;
      const leaveQuiz=last||i+1===task.steps.length;
      const done=last&&review;
-     next.textContent=done?'回营地':leaveQuiz?(requiredFilm(task,v,s)?'看讲解，再挑战 →':pending.length||!last?'继续补题 →':'换个知识点 →'):'下一步 →';
+     next.textContent=done?'回地图':leaveQuiz?(requiredFilm(task,v,s)?'看讲解，再挑战 →':pending.length||!last?'继续补题 →':'回地图 · 下一关'):'回地图 · 下一关';
      next.onclick=()=>{
-       if(done)return overview();
-       if(leaveQuiz)return finishQuiz(task,v,label,s,route);
-       quiz(task,v,label,i+1,route);
+       if(done)return home();
+       if(leaveQuiz&&(pending.length||!last||requiredFilm(task,v,s)))return finishQuiz(task,v,label,s,route);
+       home();
      };
      next.focus({preventScroll:true});
    }
@@ -342,6 +347,7 @@ function quiz(task,v,label,i,route){
    (solved||plan?$('#next'):info).scrollIntoView({block:'nearest'});
  }
  if(input){
+   handwrite(input,q,s);
    input.oninput=()=>{(v.writing??={})[i]=input.value;saveState()};
    input.form.onsubmit=e=>{e.preventDefault();submit(input.value.trim())};
  }else options.forEach((b,j)=>b.onclick=()=>submit(j,b));
@@ -373,13 +379,13 @@ function finishQuiz(task,v,label,s,route){
    return quiz(task,v,label,v.step,route);
  }
  const pending=remainingMakeups(task,v,s);
- if(!pending.length)return mixedRound(task,v,s,route,()=>{completeQuiz(task,v,s);overview()})
+ if(!pending.length)return mixedRound(task,v,s,route,()=>{completeQuiz(task,v,s);home()})
  const i=pending[0],q=transferQuestion(day,s,task,i);
  practiceQuestion(label,'同类补题',q,true,ok=>{
    if(!ok)return;
    (v.makeups??={})[i]=true;
    saveState();
- },()=>completed(day,s)?overview():finishQuiz(task,v,label,s,route));
+ },()=>completed(day,s)?home():finishQuiz(task,v,label,s,route));
 }
 function showClip(name,label,resume){
  const state=book['briefing-'+name]??={},clip=briefings[name];
@@ -419,8 +425,8 @@ function mixedRound(t,v,s,route,finish){
    saveState();
    if(ok)game.beasts.update(d);
    if(ok&&t.steps&&order.every(k=>mix[k]?.passed))completeQuiz(t,v,s);
-   return !retry&&!ok&&attempts.length===1?'　首次答错扣 1 分钟，订正后换题验证。':'';
- },()=>completed(d,s)?overview():resume());
+   return !retry&&!ok&&attempts.length===1?'　首次答错扣 2 分钟，订正后换题验证。':'';
+ },()=>entry.passed?home():resume());
  if(s===2&&i<2){
    $('.paper').insertAdjacentHTML('beforeend',guideHTML());
    const guide=$('.time-guide');
@@ -436,7 +442,7 @@ function finishOralMakeup(t,v,label,s){
    const fresh=!completed(day,s);
    mark(v,day,s);
    if(fresh)celebrate();
- },overview);
+ },home);
 }
 function practiceQuestion(label,title,q,retry,onAnswer,next){
  panel(label,`<h1>${title}</h1><h2>${esc(q.question)}</h2>
@@ -464,52 +470,12 @@ function practiceQuestion(label,title,q,retry,onAnswer,next){
    if(input){input.disabled=true;$('#check').disabled=true}
    options.forEach(option=>option.disabled=true);
    $('#next').hidden=false;
+   if(title.startsWith('交叉练习')||title.startsWith('换个情境 · 同类补题'))$('#next').textContent='回地图';
    $('#next').onclick=next;
  }
+ if(input)handwrite(input,q,names.findIndex(n=>label.startsWith(n)));
  if(input)input.form.onsubmit=event=>{event.preventDefault();submit(input.value.trim())};
  else options.forEach((button,i)=>button.onclick=()=>submit(i,button));
-}
-function rewardCard(){
- const record=rewardRecord(book,day);
- const total=dateReward(book,todayStr());
- if(!record&&count(day)===3)return `<section class="holiday-reward"><b>历史打卡已保留</b><p>今日 ${total} / ${holidayMinutes.max} 分钟 · 奖励时间从新版开始记录。</p></section>`;
- const breakdown=record?rewardBreakdown(record):null;
- const subjectMedals=names.map((name,s)=>name+' '+({gold:'金章',silver:'银章'}[subjectMedal(record,s)]||(completed(day,s)?'已打卡':'待完成')));
- const date=record&&rewardDate(record);
- const daily=dateBreakdown(book,todayStr());
- const canBonus=date===todayStr();
- return `<section class="holiday-reward">
- <div class="row"><h2>假期时间奖励</h2><strong>今日 ${total} / ${holidayMinutes.max} 分钟</strong></div>
- <p>${subjectMedals.join(' · ')}</p>
- ${breakdown?`<p>${date?esc(date)+' 本关结算':'完成三科后结算'} · 基础 ${breakdown.base} · 勋章 ${breakdown.badges} · 全金 ${breakdown.sweep} · 加练 ${breakdown.review+breakdown.extra} · 扣时 ${breakdown.penalty} 分钟</p>`:''}
- ${canBonus?`<div class="row"><button data-bonus="review" ${daily.review>=holidayMinutes.review?'disabled':''}>错题攻克　${Math.min(daily.review,holidayMinutes.review)} / ${holidayMinutes.review} 分钟</button>
- <button data-bonus="extra" ${daily.extraAttempts>=holidayMinutes.extra?'disabled':''}>额外答题　${Math.min(daily.extraAttempts,holidayMinutes.extra)} / ${holidayMinutes.extra} 题</button></div>`:''}
- <details><summary>奖励怎么算</summary><p>三科打卡 +${holidayMinutes.base} 分钟，每科首次全对金章 +${holidayMinutes.gold}，达标银章 +${holidayMinutes.silver}，三科全金再 +${holidayMinutes.allGold}。每道正式题首次答错扣 ${holidayMinutes.penalty} 分钟，补题答错只订正。口述暂未点评可先打卡，按达标结算。当天选做错题攻克和额外答题，各最多 +${holidayMinutes.review} 分钟。</p></details>
- </section>`;
-}
-function openBonus(mode){
- const record=rewardRecord(book,day),date=todayStr();
- if(!record||rewardDate(record)!==date)return overview();
- const daily=dateBreakdown(book,date);
- const capped=mode==='review'?daily.review>=holidayMinutes.review:daily.extraAttempts>=holidayMinutes.extra;
- const answers=record[mode]??={};
- const priority=Object.keys(record.misses).map(Number).sort((a,b)=>Object.keys(record.misses[b]).length-Object.keys(record.misses[a]).length||a-b);
- record.reviewOrder??=priority.join(',');
- const questions=bonusQuestions(day,mode,record.reviewOrder?record.reviewOrder.split(',').map(Number):[]);
- const i=questions.findIndex((_,index)=>!answers[index]);
- if(capped||i<0){
-   const summary=rewardBreakdown(record),review=mode==='review';
-   panel('假期时间奖励',`<h1>${review?'错题攻克完成':'额外答题完成'}</h1>
-   <p>这轮获得 ${review?summary.review:summary.extra} 分钟。今日合计 ${dateReward(book,date)} 分钟。</p>
-   <button class="primary" id="reward-finish">回营地</button>`);
-   $('#reward-finish').onclick=overview;
-   return;
- }
- const {q,subject}=questions[i];
- practiceQuestion(names[subject]+' · 假期加练',`${mode==='review'?'错题攻克':'额外答题'} · ${i+1} / ${questions.length}`,q,mode==='review',ok=>{
-   if(todayStr()!==date||(mode==='review'&&!ok))return;
-   answers[i]??=ok?'right':'used';saveState();
- },()=>openBonus(mode));
 }
 function movie(v,label,finish,clip){
  panel(label,`<h1>${clip?.title??'雪燕号的返航任务'}</h1>
@@ -561,32 +527,6 @@ function movie(v,label,finish,clip){
    pause();
  };
 }
-function speakToText(input,mic,notice,lang) {
- const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
- let rec;
- function stop(){
-   if(rec){rec.onresult=null;rec.abort();rec=null}
- }
- const fallback=()=>{notice.textContent='可在输入框按 Win + H 打开系统听写，或直接输入文字。';input.focus()};
- mic.onclick=()=>{
-   if(!Speech)return fallback();
-   if(rec){rec.stop();return}
-   try {
-     const session=rec=new Speech();
-     session.lang=lang;session.continuous=true;
-     session.onresult=e=>{
-       for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal){
-         input.value=(input.value+(input.value?' ':'')+e.results[i][0].transcript).slice(0,1000);
-       }
-       input.oninput();
-     };
-     session.onerror=fallback;
-     session.onend=()=>{rec=null;mic.textContent='继续口述';if(notice.textContent==='正在听…')notice.textContent='请检查转写内容，确认后再提交。';if(input.isConnected)$('#submit').disabled=false};
-     session.start();mic.textContent='结束口述';notice.textContent='正在听…';$('#submit').disabled=true;
-   }catch{stop();fallback()}
- };
- return stop;
-}
 function feedback(result){
  return `<h2>AI 点评　${result.score} / 3</h2>
  <div class="criteria">${result.items.map(i=>`<div>${i.met?'✓ ':'再想想　'}${esc(i.why)}</div>`).join('')}</div>
@@ -601,13 +541,13 @@ function response(t,v,label,route){
  ${t.source?'<small>'+esc(t.source)+'</small>':''}
  <h2>${esc(t.question)}</h2>
  <textarea aria-label="我的回答" rows="4" maxlength="1000" placeholder="用自己的话讲讲，口述后也可以改字。">${esc(v.draft)}</textarea>
- <div class="row"><button id="mic">开始口述</button>
+ <div class="row"><button id="mic">开始讲述</button>
  <button id="submit" class="primary">确认文字，交给 AI 点评</button></div>
  <p id="notice" role="status" class="muted"></p>
  <small>口述使用设备的语音服务。提交后，只把这道题、评分点和确认的文字交给家长配置的模型。请勿填写个人信息。</small>
  <div id="result" aria-live="polite"></div>
  <details id="hint"><summary>看一条提示</summary><p>${esc(t.lesson)}</p></details>
- <div class="row"><button id="finish">回营地</button><span id="connection" class="muted"></span></div>`);
+ <div class="row"><button id="finish">回地图</button><span id="connection" class="muted"></span></div>`);
  const input=$('textarea'),submit=$('#submit'),mic=$('#mic'),notice=$('#notice'),result=$('#result'),connection=$('#connection');
  const stop=speakToText(input,mic,notice,t.language||'zh-CN');
  const finishWithoutGrade=()=>{
@@ -617,7 +557,7 @@ function response(t,v,label,route){
  };
  if(t.checks)$('#explain-again').onclick=()=>{v.hint=true;saveState();openFocus(true,t)};
  if(t.film)$('#again').onclick=()=>movie(v,label,()=>response(t,v,label,route));
- $('#finish').onclick=overview;
+ $('#finish').onclick=home;
  $('#hint').ontoggle=e=>{if(e.target.open){v.hint=true;saveState()}};
 
  let failure='';
@@ -626,7 +566,7 @@ function response(t,v,label,route){
  const unchanged=()=>!!v.done&&submitted!=null&&input.value.trim()===submitted.trim();
  function showSaved(){
    if(configured()||!v.done||active.has(v))return;
-   submit.textContent=unchanged()?'已打卡 · 回营地':'保存修改';
+   submit.textContent=unchanged()?'已打卡 · 回地图':'保存修改';
    notice.textContent=unchanged()?'✓ 回答已保存，本科已打卡。'+(v.pending?'启用 AI 后可补评。':''):'已打卡，修改后可重新保存。';
  }
  input.oninput=()=>{v.draft=input.value;saveState();showSaved()};
@@ -636,11 +576,11 @@ function response(t,v,label,route){
    submit.disabled=mic.disabled=input.disabled=waiting;
    submit.textContent=waiting?'正在逐项阅读…':!configured()?'保存回答并打卡':v.pending?'重试 AI 点评':v.reviews?'补充后再点评':'确认文字，交给 AI 点评';
    const last=v.reviews?.at(-1);
-   notice.textContent=waiting?'已保存你的回答，可以先去学另一科。':v.pending?(failure||(v.done?'已打卡，可继续补评。':'已保留回答，请重试点评或先打卡。')):v.done?'已打卡。看过反馈后可以补充理由。':'可直接输入，也可以用 Win + H 听写。';
+   notice.textContent=waiting?'已保存你的回答，可以先去学另一科。':v.pending?(failure||(v.done?'已打卡，可继续补评。':'已保留回答，请重试点评或先打卡。')):v.done?'已打卡。看过反馈后可以补充理由。':'点开始讲述，或使用键盘上的麦克风听写。';
    result.innerHTML=last?`<div class="material">上次提交　${esc(last.answer)}</div>${feedback(last)}`:'';
    if(v.needsOralMakeup&&!completed(d,s)){
      submit.disabled=true;
-     notice.textContent='首次回答还缺一个或多个要点，扣 1 分钟。先听点评，再完成同类补题。';
+     notice.textContent='首次回答还缺一个或多个要点，扣 2 分钟。先听点评，再完成同类补题。';
      const retry=document.createElement('button');retry.textContent='完成同类补题 →';
      retry.onclick=()=>finishOralMakeup(t,v,label,s);
      result.append(retry);
@@ -648,7 +588,7 @@ function response(t,v,label,route){
    showSaved();
    if(configured()&&v.pending&&!v.done&&!waiting){
      const skip=document.createElement('button');skip.textContent='先保存打卡，稍后补评';
-     skip.onclick=()=>{finishWithoutGrade();overview()};
+     skip.onclick=()=>{finishWithoutGrade();home()};
      result.prepend(skip);
    }
  }
@@ -662,7 +602,7 @@ function response(t,v,label,route){
    failure='';
    if(!configured()){
      stop();
-     if(unchanged())return overview();
+     if(unchanged())return home();
      submitted=v.savedOral=v.draft=answer;input.value=answer;v.pending=true;
      if(v.done)saveState();else finishWithoutGrade();
      update();
@@ -692,7 +632,7 @@ function response(t,v,label,route){
    finally{
      active.delete(v);
      if(vListeners.has(v))vListeners.get(v)();
-     else if($('.tasks'))overview();
+     else if($('.camp-report'))camp();
      else if($('#deck')&&!$('#popup').open&&!$('#quest'))returnHome(now());
    }
  };
@@ -872,13 +812,13 @@ function journal(){
    <button data-review="${d}-${s}" data-version="${version}" ${old?'data-old':''}>${old?'回到原版任务':'回到这次学习'}</button></details>`);
    }
  });
- const rewardDates=[...new Set(Object.values(book.holidayRewards??{}).map(rewardDate).filter(Boolean))].sort().reverse();
- const rewardHistory=rewardDates.length?'<details><summary>假期奖励记录</summary>'+rewardDates.map(date=>'<p>'+esc(date)+'　'+dateReward(book,date)+' 分钟</p>').join('')+'</details>':'';
+ const rewardHistory='<details><summary>游戏时间领取记录</summary>'+days.filter(d=>received(book,d)).map(d=>'<p>第 '+(d+1)+' 天　'+received(book,d)+' 分钟（含加练 '+optionalMinutes(book,d)+' 分钟）</p>').join('')+'</details>';
  panel('学习手记',`<h1>独立完成，还是听了提示？</h1>${rewardHistory}${spellingNotes()}<p>打卡记录学习过程。看同一专题隔几天能不能自己讲清楚，AI 点评仅供参考。</p>${entries.reverse().join('')||'<p>完成第一次学习后，这里会保留你的思路。</p>'}`);
  root.querySelectorAll('[data-review],[data-lesson]').forEach(b=>{
    const [d,s]=(b.dataset.review??b.dataset.lesson).split('-').map(Number);
-   if(!unlocked(d)){b.disabled=true;b.textContent='第 '+(d+1)+' 天尚未解锁'}
-   b.onclick=()=>visit(d,()=>s==null?openFocus(false,b.hasAttribute('data-previous')?previousFocus[d]:focus[d]):openTask(s,+b.dataset.version));
+   if(!unlocked(d)){b.disabled=true;b.textContent='第 '+(d+1)+' 天尚未解锁';return}
+   b.textContent='回到当天地图';
+   b.onclick=()=>visit(d,home);
  });
 }
 
@@ -887,11 +827,29 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)$('video')?
 window.addEventListener('pagehide',()=>cleanup());
 function open(d,action,arg){
  day=d;
- if(action==='task')openTask(arg);
+ if(!unlocked(day))return game.showLock();
+ if(action==='task'){
+   const {s,i}=arg;
+   if(!completed(day,s))return openTask(s);
+   const t=subjects[s][day],v=book[id(day,s)]||{},base=t.steps?.length||0;
+   if(i===4&&!base){
+     const lesson=focus[day];
+     if(lesson.subject===s&&book[lessonId(day)]?.done)return openFocus();
+     return openTask(s);
+   }
+   const index=(v.mixPlan||schedule(day,s,t,v))[i-base];
+   const q=t.steps?.[i]||optionsFor(day,s)[index]?.q;
+   if(!q)return journal();
+   practiceQuestion(names[s]+' · 回顾','第 '+(i+1)+' 关 · 不影响奖励',q,true,()=>{},home);
+ }
  else if(action==='focus')openFocus();
- else if(action==='journal')journal();
- else if(action==='lab'){overview();lab.launch(2,day)}
- else overview();
+ else if(action==='journal'){
+   journal();
+   if(arg===true)game.tabs('mine');
+ }
+ else if(action==='free')free();
+ else if(action==='repair')repair(arg);
+ else camp();
 }
 return {open,home};
 }

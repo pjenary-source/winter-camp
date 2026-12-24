@@ -1,16 +1,6 @@
-import {REWARD_RULES} from './reward-rules.js';
+import {mistakes,received} from './journey.js';
 
-const holidayMultiplier = 2;
-export const holidayMinutes = Object.freeze({
-  base: REWARD_RULES.dailyMinutes * holidayMultiplier,
-  gold: REWARD_RULES.perfectMinutes * holidayMultiplier,
-  silver: REWARD_RULES.correctionMinutes * holidayMultiplier,
-  allGold: REWARD_RULES.allGoldMinutes * holidayMultiplier,
-  review: REWARD_RULES.reviewMinutes * holidayMultiplier,
-  extra: 10,
-  max: REWARD_RULES.dailyCapMinutes * holidayMultiplier,
-  penalty: 1,
-});
+export const holidayMinutes=Object.freeze({question:3,base:45,penalty:2,weekly:15,optional:2,max:66});
 
 export const rewardRecord = (book, day) => book.holidayRewards?.[day];
 
@@ -49,34 +39,14 @@ export function subjectMedal(record, subject) {
   return medal === 'gold' && Object.keys(record.misses[subject] ?? {}).length ? 'silver' : medal;
 }
 
-export function rewardBreakdown(record) {
-  const medals = Object.keys(record.medals).map(subject=>subjectMedal(record,subject));
-  const base = rewardDate(record) ? holidayMinutes.base : 0;
-  const badges = medals.reduce((sum, medal) => sum + holidayMinutes[medal], 0);
-  const sweep = medals.length === 3 && medals.every(medal => medal === 'gold') ? holidayMinutes.allGold : 0;
-  const review = Object.values(record.review ?? {}).filter(value => value === 'right').length * holidayMultiplier;
-  const extra = Object.values(record.extra ?? {}).filter(value => value === 'right').length;
-  const penalty = Object.values(record.misses).reduce((sum, misses) => sum + Object.keys(misses).length, 0) * holidayMinutes.penalty;
-  return {base, badges, sweep, review, extra, penalty};
+export function rewardBreakdown(record){
+ const penalty=mistakes({holidayRewards:[record]},0).length*holidayMinutes.penalty;
+ const base=rewardDate(record)?holidayMinutes.base:0;
+ return {base,penalty,minutes:Math.max(0,base-penalty)};
 }
 
-export function dateBreakdown(book, date) {
-  const total = {practice:0, review:0, extra:0, extraAttempts:0, penalty:0};
-  for (const record of Object.values(book.holidayRewards ?? {})) {
-    if (rewardDate(record) !== date) continue;
-    const reward = rewardBreakdown(record);
-    total.practice += reward.base + reward.badges + reward.sweep;
-    total.review += reward.review;
-    total.extra += reward.extra;
-    total.extraAttempts += Object.keys(record.extra ?? {}).length;
-    total.penalty += reward.penalty;
-  }
-  return total;
-}
-
-export function dateReward(book, date) {
-  const total = dateBreakdown(book, date);
-  const earned = Math.min(REWARD_RULES.earningMinutes * holidayMultiplier, total.practice)
-    + Math.min(holidayMinutes.review, total.review) + Math.min(holidayMinutes.extra, total.extra);
-  return Math.max(0, Math.min(holidayMinutes.max, earned) - total.penalty);
+// Group by the learning day, even if the family collects a prize later.
+export function dateReward(book,date){
+ return Object.entries(book.holidayRewards??{}).reduce((total,[d,r])=>
+   total+(rewardDate(r)===date?received(book,+d):0),0);
 }

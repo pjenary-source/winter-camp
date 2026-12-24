@@ -5,38 +5,18 @@
 [data-zone="3"],[data-palace="3"]{--accent:#91334e}
 [data-palace="0"]{--accent:#218783}
 body.exploring #land:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#041a3bab,#163b6338 43%,#2d568843 66%,#16457988)}
-.exploring main{--frame:linear-gradient(155deg,#e1f9ff,#a2e4f6 27%,#619acc 57%,#d9f5ff 81%,#498dbe)}
-#deck{height:calc(30 * var(--u));top:47%;width:calc(86 * var(--u))}
-.level{font-size:calc(1.49 * var(--u));width:calc(25 * var(--u));border-radius:10%;background:var(--frame);border:1px solid #c4f8ff;box-shadow:0 .22em 0 #06457d,0 .68em 1.5em #03244766}
-.level.prev,.level.next{scale:.71;top:2%;left:21%}
-.level.next{left:79%}
-.level.extra{background:var(--frame)}
-.level .tile,.incubator,.star-detail,.star-grid button.owned{
+.incubator,.star-detail,.star-grid button.owned{
  background:radial-gradient(ellipse at 50% 38%,var(--accent),transparent 68%),linear-gradient(135deg,#113252,#071833 72%);
  color:white
 }
-.level .tile{top:1.2%;left:1.55%;width:96.9%;height:97.6%;border-radius:9.3%;box-shadow:inset 0 0 0 2px #f6d89b,inset 0 0 22px #021027;isolation:isolate;gap:1.1%;justify-content:start}
-.level .tile:before,.star-detail:before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(1.3px 1.3px at 32% 40%,#ffffffc2,transparent),radial-gradient(2px 2px at 71% 70%,#fffffc,transparent),radial-gradient(1.5px 1.5px at 45% 16%,#ffdc86d4,transparent);background-size:79px 103px,105px 75px,121px 69px;z-index:-1}
-.level .tile:after{content:'';position:absolute;top:11%;height:53%;aspect-ratio:1;border:1px solid #d1eed456;box-shadow:0 0 0 5px #02354133,0 0 0 6px #c8faff27;border-radius:50%;z-index:-1}
-.level .cap{background:linear-gradient(#267b91,#18466d);color:#fff3d0;box-shadow:0 .13em .38em #01112a9c;border:2px solid #efcf94;min-width:56%;padding:.49em .5em;text-shadow:0 1px 2px #031d4d}
-.level .start{bottom:-3%;min-width:73%;padding:.57em .6em;font-size:1.09em}
-.level .tile>img{display:block;width:94%;height:54%;margin-top:12%;object-fit:contain;filter:drop-shadow(0 10px 10px #00162e85)}
-.level:not(.center) .tile>img{height:63%;margin-top:14%}
-.level:not(.center) .tile:after{top:17%;height:60%}
-.level .tile .egg{filter:drop-shadow(0 0 12px #6af3ec73)}
-.level.sealed img.egg{opacity:.65;filter:grayscale(.8)}
-.level.sealed .tile{background:linear-gradient(140deg,#396088,#173f6a);box-shadow:inset 0 0 0 2px #92b9e2}
-.level-info{font-weight:bold;color:var(--amber);line-height:1.3}
+.star-detail:before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(1.3px 1.3px at 32% 40%,#ffffffc2,transparent),radial-gradient(2px 2px at 71% 70%,#fffffc,transparent),radial-gradient(1.5px 1.5px at 45% 16%,#ffdc86d4,transparent);background-size:79px 103px,105px 75px,121px 69px;z-index:-1}
 .star-trail{display:flex;gap:4%;justify-content:center;width:100%;line-height:1.6}
-.level .star-trail{width:82%;font-size:.68em}
 .star-trail>span{flex:1;--light:#62f6bc}
 .star-trail>.path-1{--light:#56d6ff}.star-trail>.path-2{--light:#ddafff}
 .star-trail .steps{display:flex;gap:4%}
 .steps i{height:.5em;flex:1;border-radius:20px;background:#acdaff4a}
 .steps .lit{background:var(--light);box-shadow:0 0 6px color-mix(in srgb,var(--light) 49%,transparent)}
-.title{top:3.5%}
-.title b{margin-top:.9vh;color:#f4faff;background:#062c57bb;border:1px solid #a1e4f65c}
-.title h1{font-size:calc(3.84 * var(--u))}
+
 #bestiary,.buddy span{border-radius:25px;background:linear-gradient(145deg,#154c66,#0c294f);color:#ffdf9d;border:2px solid #f2db9e;box-shadow:0 4px 0 #08234870}
 #bestiary{position:absolute;right:3.3%;bottom:21%;display:grid;padding:7px 20px;font-size:clamp(15px,1.45vw,23px);line-height:1.5}
 #bestiary b{font-size:.74em;color:white}
@@ -45,8 +25,6 @@ body.exploring #land:after{content:'';position:absolute;inset:0;background:linea
 .buddy span{display:inline-block;padding:2px 12px;font-size:clamp(12px,1.14vw,18px)}
 .buddy .spirit{filter:drop-shadow(0 0 5px #e8feff)}
 .decoration{bottom:2%;width:min(9vw,14vh)}
-.waypoints{top:78%;background:#123960de}
-.waypoints button:nth-child(7){outline:1px solid #ffd783;outline-offset:1px}
 .incubator{display:grid;grid-template-columns:120px 1fr auto;align-items:center;gap:0 22px;padding:7px 26px 7px 12px;margin:0 0 22px;border:2px solid #ffdf9d;border-radius:24px;box-shadow:0 4px 0 #18396892,0 10px 18px #042c5347}
 .incubator button{color:var(--amber);background:none}
 .incubator #view-egg{display:flex;justify-content:center;padding:0}
@@ -106,14 +84,6 @@ body.exploring #land:after{content:'';position:absolute;inset:0;background:linea
  .won-star{font-size:13px;white-space:normal;line-height:1.45;width:max-content;max-width:90vw}
 }
 @media(max-width:740px) and (orientation:portrait){
- .title{top:11%}.title h1{font-size:clamp(30px,9vw,48px)}
- #deck{height:calc(32 * var(--u));top:45%}
- .level{width:calc(26 * var(--u));font-size:calc(1.85 * var(--u))}
- .level.prev{left:26%}.level.next{left:74%}
- .level .tile>img{height:50%}
- .level .star-trail{width:89%;font-size:.69em}
- .level-info{font-size:.87em}
- .arrow{top:114%}.waypoints{top:69%}
  .buddy{bottom:14%;width:23vw}.buddy span{padding:1px 7px;font-size:11px}
  .buddy img{max-height:11vh}
  #bestiary{bottom:20.5%;font-size:13px;padding:4px 10px;right:4%}
@@ -121,12 +91,6 @@ body.exploring #land:after{content:'';position:absolute;inset:0;background:linea
  .decoration{bottom:14%;right:37%;width:15vw}
 }
 @media(max-height:580px) and (orientation:landscape){
- #deck{height:calc(29 * var(--u));top:45%}
- .level{font-size:calc(1.8 * var(--u))}
- .level .tile>img{height:45%}
- .level .star-trail{font-size:.7em}
- .level-info{font-size:.8em}
- .title h1{font-size:5.3vh}
  #bestiary{font-size:12px;padding:3px 9px;bottom:26%}
  .buddy{bottom:14%}
  .buddy span{font-size:11px}
@@ -136,8 +100,6 @@ body.exploring #land:after{content:'';position:absolute;inset:0;background:linea
  .journey .star-trail{font-size:11px}
  .incubator{grid-template-columns:62px minmax(0,1fr)}
  .steps i{height:5px}
- .level .star-trail{font-size:10px}
- .level-info{font-size:12px}
  .dock button{font-size:11px;padding:4px}
  .star-detail{padding:7px}
 }
@@ -148,16 +110,10 @@ body.exploring #land:after{content:'';position:absolute;inset:0;background:linea
 #root[aria-busy=true]{cursor:progress}
 #deck img{-webkit-user-drag:none}
 @media(max-width:740px) and (orientation:portrait){
- .level:not(.center) .level-info,.level:not(.center) .cap,.level:not(.center) .start{display:none}
- .level:not(.center) .tile{justify-content:center}
- .level:not(.center) .tile img{margin:0}
- .level.prev{left:29%}.level.next{left:71%}
 }
 @media(max-width:370px){
  .hud button{font-size:11px;padding:0 5px}
  .waypoints{gap:1px;padding:4px 7px}
- .level .cap{font-size:14px}
- .level .start{bottom:-2%}
  #bestiary{bottom:21%;padding:2px 10px}
  .buddy{bottom:15%}
 }

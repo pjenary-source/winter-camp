@@ -1,21 +1,15 @@
+import {needsLogin} from './sync.js';
 import {account} from './web.js';
+import {prizes as hatchery} from './prize.js';
 import {routes} from './routes.js';
-import {icon} from './media.js';
-import {constellation,guardians,mansions} from './beasts.js';
+import {received,minutes} from './journey.js';
+import {icon,image} from './media.js';
+import {constellation,mansions,guardians} from './beasts.js';
 import {landscape,worlds} from './landscape.js';
 import {names} from './calendar.js';
 const art=(key,cls='')=>`<img class="${cls}" src="${icon(key)}" alt="" draggable="false">`;
 const days=Array.from({length:28},(_,i)=>i);
-const prizes=['aqua','blue','violet','gold'];
-const skins=['bot',...prizes];
-const colors=['落日橙','松林绿','冰川蓝','极光紫','星光金'];
-const decor=['pine','snowman','lantern','cabin'];
-const challenges=[
- ['雪林送信','The young guide speaks ___ and draws a ___ map. 两个空都想表达“清楚”，怎么填？','clear / clearly|clearly / clear|clearly / clearly',1,'第一空说话说得怎样，第二空说地图是什么样。用手指一指两个空各在描述谁。'],
- ['缆车补给','送走原有饮用水的 1/3，又送走余下的 1/4，最后还剩 36 瓶。第二次送走了几瓶？','12|18|9',0,'第二次送走 1 份后，留下的 36 瓶对应几份？只求第二次的量，需要倒推到最开始吗？'],
- ['小镇广播','广播稿写着“周六受访的 80 位游客中，约六成愿意再来”。哪条标题保留了调查范围和数据的准确程度？','全镇六成游客愿意重游|周六受访游客中恰有 48 人愿再来|周六受访游客中约六成愿再来',2,'先圈受访的是谁，再检查标题有没有把估计数变成确数。'],
- ['山顶交接','The key to these rooms ___ a blue tag. The keys to this room ___ red tags. 哪组填法和理由都对？','have / has，看 rooms 和 room|has / have，看 key 和 keys|has / has，看第一把钥匙',1,'哪样东西挂着标签？先盖住 to these rooms 和 to this room，再读两句。']
-];
+const skins=['bot','aqua','blue','violet','gold'];
 const $=s=>document.querySelector(s);
 const all=s=>document.querySelectorAll(s);
 const pad=n=>String(n).padStart(2,'0');
@@ -46,17 +40,17 @@ function music(w,on){
  };
  beat();loop=setInterval(beat,[565,438,668,830][w]);
 }
-export function expedition({book,steps,save,completed,count,now,unlocked,lock,choose,enter,detail,log}){
+export function expedition({book,steps,save,completed,count,now,unlocked,lock,choose,cancel,enter,detail,log,repair,free}){
  // A synced profile may replace the expedition preferences.
  const state=()=>book.expedition??={};
  const mask=$('#popup'),background=$('#land'),root=$('#root');
  let selected=0,world=-1;
- const beasts=constellation({state,save,count,steps,popup,close,challenge,bot:()=>bot(),
-   refresh:()=>$('#deck')?map(selected):detail()});
+ const beasts=constellation({state,save,count,steps,popup,close,bot:()=>bot(),
+   refresh:()=>$('#deck')?map(selected):$('#pack-page')?pack():atlas(selected)});
  const bot=()=>skins.includes(state().skin)?state().skin:'bot';
  const progress=()=>days.reduce((n,d)=>n+count(d),0);
  const wins=()=>days.filter(d=>count(d)===3).length;
- const enabled=()=>!!state().sound&&document.body.classList.contains('exploring')&&!document.hidden&&!$('#quest');
+ const enabled=()=>!!state().sound&&!mask.open&&document.body.classList.contains('exploring')&&!document.hidden&&!$('#quest');
  function sound(){music(world,enabled())}
  document.addEventListener('visibilitychange',sound);
  document.addEventListener('pointerdown',()=>{if(enabled()&&audio?.state==='suspended')audio.resume()});
@@ -68,14 +62,14 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
   }
  }
  function close(){beasts.hush();if(mask.open)mask.close()}
- mask.addEventListener('close',()=>{if(!mask.open)mask.replaceChildren()});
+ mask.addEventListener('close',()=>{if(!mask.open){mask.replaceChildren();sound()}});
  function popup(title,body){
    beasts.hush();
-   const symbol=title==='探险地图'?'compass':title==='探险背包'?'pack':title==='成就馆'?'medal':'chest';
+   const symbol=title==='探险地图'?'compass':title==='神兽背包'?'pack':title==='成就馆'?'medal':'chest';
    mask.innerHTML=`<div class="row"><h2><img src="${icon(symbol)}" alt="">${title}</h2><button aria-label="关闭" id="dismiss">×</button></div>${body}`;
    mask.scrollTop=0;
    $('#dismiss').onclick=close;
-   if(!mask.open)mask.showModal();
+   if(!mask.open)mask.showModal();sound();
  }
  mask.onclick=e=>{if(e.target===mask){
   const r=mask.getBoundingClientRect();
@@ -83,8 +77,8 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
  }};
  function showLock(){
    const d=now(),missing=names.filter((_,s)=>!completed(d,s)).join('、');
-   popup('关卡尚未解锁',`<div class="outfit">${art(bot())}<div><h3>第 ${d+1} 天 · 已完成 ${count(d)} / 3 科</h3><p>先完成${missing}打卡，${d===27?'就能结营了！':'就能解锁第 '+(d+2)+' 天。'}</p></div></div><button id="gate" class="primary">去第 ${d+1} 天</button>`);
-   $('#gate').onclick=()=>{go(d);detail()};
+   popup('关卡尚未解锁',`<p>${missing?'先完成第 '+(d+1)+' 天的'+missing+'，下一天会在次日开放。':'今天已完成打卡。明天再来开启下一天吧！'}</p><button id="gate" class="primary">查看第 ${d+1} 天</button>`);
+   $('#gate').onclick=()=>go(d);
  }
  function go(d){
    d=Math.min(27,Math.max(0,d));
@@ -94,22 +88,103 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
  function stars(d){
    return '<span class="stars" aria-label="已完成 '+count(d)+' 科">'+names.map((name,s)=>`<span title="${name}" class="${completed(d,s)?'lit':''}">${art('star')}</span>`).join('')+'</span>';
  }
- function atlas(){
-  popup('探险地图',`<p>每天走完三条路，去宝箱救回一宿。集齐七宿，唤醒四象。◆ 表示宝箱待领取。</p>${worlds.map((name,i)=>`<section class="route"><div class="row"><b>${name} · ${guardians[i].name}</b><button data-box="${i}" ${lock(i*7+6)}>${art('chest')}${state()['box'+i]?'已收集':'装扮挑战'}</button></div><div class="days">${days.slice(i*7,i*7+7).map(d=>`<button data-day="${d}" ${lock(d)} class="${selected===d?'on':count(d)===3?'done':''}" aria-label="第${d+1}天，${unlocked(d)?'已完成'+count(d)+'科':'未解锁'}">${pad(d+1)}<br>${pending(d)?'◆':unlocked(d)?'●'.repeat(count(d))+'○'.repeat(3-count(d)):'<i class="padlock"></i>'}</button>`).join('')}</div></section>`).join('')}
-   <button id="today" class="primary">回到当前关 · 第 ${now()+1} 天</button>`);
-  all('#popup [data-day]').forEach(b=>b.onclick=()=>go(+b.dataset.day));
-  all('[data-box]').forEach(b=>b.onclick=()=>treasure(+b.dataset.box));
-  $('#today').onclick=()=>go(now());
+ const {pending,open:challenge,weekly}=hatchery({book,state,beasts,save,popup,close,choose,repair});
+ function level(d,pos){
+
+  const middle=!pos,side=middle?'center':pos<0?'prev':'next';
+
+  const special=d%7===6;
+
+  const icon=['cabin','pine','compass','lantern','pack','snowman','chest','gondola','compass','snowman','pack','lantern','pine','chest','lantern','book','cabin','compass','snowman','gondola','chest','compass','lantern','pack','pine','gondola','medal','chest'][d];
+
+  const outside=d<0||d>27;
+
+  const sealed=!outside&&!unlocked(d);
+
+  const label=outside?(d<0?'探险地图':'成就馆'):'第 '+(d+1)+' 天';
+
+  const done=!outside&&count(d)===3,won=received(book,d);
+  const pet=done&&beasts.owns(mansions[d])?mansions[d]:null;
+  const chief=special&&done&&beasts.owns(guardians[Math.floor(d/7)])?guardians[Math.floor(d/7)]:null;
+  const action=outside?'查看':sealed?(now()+1===d&&count(now())===3?'明日开放':'未解锁'):pending(d)?'去领奖':done?'回顾探险':count(d)?'继续探险':'开始探险';
+  return `<button class="level ${side} ${outside?'extra':sealed?'sealed':''}" data-level="${d}" aria-label="${label}，${action}">
+    <span class="ear"></span><span class="cap">${label}</span>
+    ${done?'<span class="tick">✓</span>':''}<span class="tile">
+    ${pet?`<img class="model" alt="${pet.name}" src="${image('mini-'+pet.id)}">`:done?`<img class="model" alt="神兽蛋" src="${image('egg0')}">`:art(outside?d<0?'compass':'medal':icon,'model')}
+    ${chief?`<img class="bonus-pet" alt="${chief.name}" src="${image('mini-'+chief.id)}">`:''}
+    ${outside?'<span class="complete">'+wins()+' / 28 天</span>':done||won?`<b class="card-time">${won?'已领':'待领'} ${won||minutes(book,d)} 分钟</b>`:stars(d)}</span>
+    <span class="start">${sealed?'<i class="padlock"></i> ':''}${action}${sealed?'':'　›'}</span></button>`;
  }
- function bag(){
-  popup('探险背包',`<div class="outfit">${art(bot())}<div><h2>雪团 · ${colors[skins.indexOf(bot())]}</h2><p>每章末日完成三科，再过装扮挑战，解锁新配色。</p></div></div>
-  <button id="collection">神兽图鉴　${beasts.tally()} / 32　›</button>
-  <h3>伙伴换装</h3><div class="shelf">${skins.map((k,i)=>`<button data-skin="${k}" aria-pressed="${bot()===k}" ${i&&!state()['box'+(i-1)]?'disabled':''}>${art(k)}${colors[i]}<small>${!i||state()['box'+(i-1)]?bot()===k?'穿戴中':'已拥有':'第'+i+'章'}</small></button>`).join('')}</div>
-  <h3>营地装饰</h3><div class="shelf">${decor.map((k,i)=>`<button data-decor="${k}" aria-pressed="${state().decor===k}" ${progress()<[1,6,15,30][i]?'disabled':''}>${art(k)}${['雪松','雪人','营灯','木屋'][i]}<small>${state().decor===k?'收起':[1,6,15,30][i]+' 星'}</small></button>`).join('')}</div>`);
-  function refresh(){save();if($('#deck'))map(selected);bag()}
-  $('#collection').onclick=()=>beasts.book(world);
-  all('[data-skin]').forEach(b=>b.onclick=()=>{state().guide='snow';state().skin=b.dataset.skin;refresh()});
-  all('[data-decor]').forEach(b=>b.onclick=()=>{state().decor=state().decor===b.dataset.decor?null:b.dataset.decor;refresh()});
+ function overview(){
+   popup('探险地图',worlds.map((name,w)=>`<section class="route"><b>0${w+1}　${name}</b><div class="days">${days.slice(w*7,w*7+7).map(d=>`<button data-day="${d}" ${lock(d)} class="${d===selected?'on':count(d)===3?'done':''}">${pad(d+1)}<br>${pending(d)?'待领':count(d)===3?'✓':unlocked(d)?'●':'<i class="padlock"></i>'}</button>`).join('')}</div></section>`).join(''));
+   all('#popup [data-day]').forEach(b=>b.onclick=()=>atlas(+b.dataset.day));
+ }
+ function atlas(d=now()){
+   cancel();close();selected=d;scenery(d);document.body.classList.add('exploring');sound();
+   root.innerHTML=`<section id="calendar">
+   <div class="hud"><div><button id="world">第 ${world+1} 章　${worlds[world]} ﹀</button></div><div><button id="jump">当前关</button></div></div>
+   <div class="title"><h1>雪境探险家</h1><b>寒假冒险　·　已点亮 ${wins()} / 28 天</b></div>
+   <section id="cards" aria-label="左右切换天数">${level(d-1,-1)}${level(d+1,1)}${level(d,0)}
+    <button class="arrow left" aria-label="上一天">‹</button><button class="arrow right" aria-label="下一天">›</button>
+   </section>
+   <div class="waypoints">${days.slice(world*7,world*7+7).map(i=>`<button data-walk="${i}" ${lock(i)} aria-label="第${i+1}天" class="${i===d?'selected':count(i)===3?'earned':''}">${i+1}</button>`).join('')}</div>
+   ${art(bot(),'home-guide')}</section>`;
+   tabs('home-tab');
+   $('#world').onclick=overview;$('#jump').onclick=()=>atlas();
+   all('[data-walk]').forEach(b=>b.onclick=()=>atlas(+b.dataset.walk));
+   all('[data-level]').forEach(b=>b.onclick=()=>+b.dataset.level===d?go(d):slide(+b.dataset.level));
+   $('.arrow.left').onclick=()=>slide(d-1);$('.arrow.right').onclick=()=>slide(d+1);
+   const cards=$('#cards');
+   let start;
+   cards.ondragstart=()=>false;
+   cards.onpointerdown=e=>{if(e.button===0&&e.isPrimary)start=e.clientX};
+   cards.onpointercancel=()=>{start=null};
+   cards.onpointerup=e=>{
+     if(start!=null&&Math.abs(e.clientX-start)>38){
+       const block=e=>e.stopPropagation();
+       cards.addEventListener('click',block,{capture:true,once:true});
+       setTimeout(()=>cards.removeEventListener('click',block,true),350);
+       slide(d+(e.clientX<start?1:-1));
+     }
+     start=null;
+   };
+ }
+ function slide(n){
+   if(n<0)return overview();
+   if(n>27)return trophies();
+   if(!unlocked(n))return showLock();
+   atlas(n);
+ }
+ function tabs(active){
+   root.insertAdjacentHTML('beforeend',`<nav class="dock" aria-label="主导航"><button id="home-tab">${art('compass')}探险</button><button id="free">${art('lantern')}加练</button><button id="mine">${art('bot')}我的</button></nav>`);
+   $('#'+active).setAttribute('aria-current','page');
+   $('#home-tab').onclick=()=>atlas();
+   $('#free').onclick=free;
+   $('#mine').onclick=profile;
+ }
+ function profile(){
+   cancel();if(!unlocked(selected))selected=now();
+   quiet(selected);
+   root.innerHTML=`<section class="personal"><h1>我的</h1>
+    <div class="summary">${art(bot())}<div><h2>雪境探险家</h2>打卡 ${wins()} 天　·　${progress()} 颗星</div></div>
+    <div class="options"><div id="route-account"></div>
+    <button id="bag">${art('pack')}神兽背包<small>${beasts.tally()} / 32</small></button>
+    <button id="history">${art('book')}学习手记</button>
+    <button id="stars">${art('medal')}成就馆</button>
+    <button id="settings">${art('compass')}设置</button></div></section>`;
+   $('.personal').style.setProperty('--avatar','url("'+icon(bot())+'")');
+   accountButton();tabs('mine');scrollTo(0,0);
+   $('#bag').onclick=pack;$('#history').onclick=()=>log(true);$('#stars').onclick=trophies;
+   $('#settings').onclick=settings;
+ }
+ function settings(){
+   popup('设置',`<div class="audio-prefs">${[['sound','背景音乐'],['speech','神兽语音'],['thunder','天罚音效']].map(([key,label])=>`<label>${label}<input type="checkbox" data-sound="${key}" ${(key==='sound'?state().sound:state()[key]!==false)?'checked':''}></label>`).join('')}</div>`);
+   all('[data-sound]').forEach(b=>b.onchange=()=>{state()[b.dataset.sound]=b.checked;save();sound()});
+ }
+ function pack(){
+   cancel();quiet(selected);
+   root.innerHTML='<section id="pack-page"><h1>神兽背包</h1><div id="pets"></div></section>';
+   beasts.book(world,$('#pets'));tabs('mine');scrollTo(0,0);
  }
  async function trophies(){
   const {evidence}=await import('./evidence.js');
@@ -117,80 +192,29 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
   popup('成就馆',`<div class="outfit">${art('medal')}<div><h2>${progress()} / 84 颗星</h2>已点亮 ${wins()} / 28 天。每天语数英各一星，重做不重复发星。</div></div>
    <h3>学习勋章</h3>${['独立答对','讲清理由','换题会用'].map((name,i)=>`<div class="honor">${art(['compass','book','star'][i],badges[i].length?'':'locked')}<div><b>${name}　·　${badges[i].length?badges[i].length+' 天':'待点亮'}</b><p>${['任一原互动任务全部首次选对','小课换题口述获得三项认可','同科同专题在不同日期，两堂小课首次口述均无提示满分'][i]}</p></div></div>`).join('')}
    <button id="notes" class="primary">查看学习手记</button>`);
-  $('#notes').onclick=()=>{close();log()};
+  $('#notes').onclick=()=>{close();log(true)};
  }
- function treasure(w){
-   const d=w*7+6, [title,question,choices,key,lesson]=challenges[w];
-   if(!unlocked(d))return showLock();
-   if(state()['box'+w]){
-     popup('已打开 · '+worlds[w],`<div class="outfit">${art(prizes[w])}<b>已获得雪团的${colors[w+1]}装扮</b></div><button class="primary" id="wear">打开背包</button>`);
-     $('#wear').onclick=bag;return;
-   }
-   if(count(d)<3){
-    popup(title,`<div class="outfit">${art('chest')}<p>先完成第 ${d+1} 天的三科任务，再来挑战。已完成 ${count(d)} / 3 科。</p></div><button id="gate" class="primary">去第 ${d+1} 天</button>`);
-    $('#gate').onclick=()=>{go(d);detail()};return;
-   }
-   popup('装扮挑战 · '+title,`<p>${question}</p><div class="choices">${choices.split('|').map(text=>'<button>'+text+'</button>').join('')}</div><p role="status"></p>`);
-   all('#popup .choices button').forEach((b,i)=>b.onclick=()=>{
-    if(i!==key){b.className='no';$('#popup [role=status]').textContent=lesson;return}
-    state()['box'+w]=true;save();if(state().sound)tone(84,1,.09);treasure(w);
-   });
- }
- function openStudy(s){close();enter(s)}
- const pending=d=>beasts.stage(d)>=0&&(!beasts.owns(mansions[d])||(d%7===6&&beasts.summonable(Math.floor(d/7))));
- async function challenge(d){
-   if($('#quest'))return;
-   if(!unlocked(d))return showLock();
-   if(count(d)!==3){
-     popup('宝箱还在沉睡',`<div class="outfit">${art('chest')}<p>再打通${names.filter((_,s)=>!completed(d,s)).join('、')}，就能打开今天的宝箱。</p></div><button id="gate" class="primary">查看任务</button>`);
-     $('#gate').onclick=()=>{go(d);detail()};return;
-   }
-   if(d>0&&!beasts.allies().length){
-     popup('先找到第一位伙伴','<p>角木蛟还在第 1 天的宝箱等你。带上它，就能一起驱散黑雾。</p><button id="gate" class="primary">去救角木蛟</button>');
-     $('#gate').onclick=()=>{close();challenge(0)};return;
-   }
-   close();beasts.hush();music(world,false);
-   const host=document.createElement('div');
-   host.id='quest';host.setAttribute('role','dialog');host.setAttribute('aria-label','星宿救援');
-   host.setAttribute('aria-modal','true');host.tabIndex=-1;
-   root.inert=$('header').inert=true;
-   document.body.append(host);host.focus();
-   const exit=(target=d)=>{
-     host.remove();root.inert=$('header').inert=false;
-     choose(unlocked(target)?target:d);
-   };
-   host.innerHTML='<div>正在打开星宿宝箱… <button class="primary">返回地图</button></div>';
-   host.querySelector('button').onclick=()=>exit();
-   try{
-     const {startQuest}=await import('./quest.js');
-     if(!host.isConnected)return;
-     await startQuest(host,{day:d,beasts,state,save,exit,next:d<27&&unlocked(d+1)});
-   }catch(error){
-     if(!host.isConnected)return;
-     console.error(error);
-     host.innerHTML='<div>宝箱加载失败，打卡已保存。<button class="primary">返回地图</button></div>';
-     host.querySelector('button').onclick=()=>exit();
-   }
- }
+ function openStudy(s,i){if(!unlocked(selected))return showLock();close();enter(s,i)}
  function map(d){
    beasts.hush();selected=d;scenery(d);document.body.classList.add('exploring');sound();
    const companion=beasts.companion(d);
    routes({
      day:d,week:world,now:now(),steps:names.map((_,s)=>steps(d,s)),done:names.map((_,s)=>completed(d,s)),
-     summon:beasts.summonable(world)?guardians[world].name:'',canOpen:count(d)===3,rescued:beasts.owns(mansions[d]),replay:true,available:unlocked,pending:days.filter(pending),
-     companion,bot:bot(),decor:state().decor,tally:beasts.tally(),totalStars:progress(),muted:!state().sound,
-     enter:openStudy,go,chest:()=>challenge(d),detail,atlas,bag,trophies,album:()=>beasts.book(world),log,
-     inspect:()=>companion?beasts.inspect(companion):bag(),
-     sound:()=>{state().sound=!state().sound;save();sound();return !state().sound}
+     summon:weekly(d)&&!!state().claims?.[d],canOpen:count(d)===3,rescued:!pending(d)&&count(d)===3,available:unlocked,pending:days.filter(pending),
+     companion,bot:bot(),
+     enter:openStudy,go,chest:()=>challenge(d),detail,atlas:()=>atlas(d),trophies,
+     inspect:()=>beasts.inspect(companion)
    });
-   $('#route-account').onclick=()=>account(()=>{if($('#deck'))choose(now())});
-   $('#route-account').innerHTML='<button class="leave" id="parent">账号管理</button>';
+ }
+ function accountButton(){
+   $('#route-account').innerHTML='<button class="leave" id="parent">'+(needsLogin()?'账号登录':'账号管理')+'</button>';
+   $('#parent').onclick=()=>account(()=>{selected=now();profile()});
  }
  document.addEventListener('keydown',e=>{
-  if(!mask.open&&!$('#quest')&&!e.defaultPrevented&&document.body.classList.contains('exploring')&&['ArrowRight','ArrowLeft'].includes(e.key)){
-    e.preventDefault();go(selected+(e.key==='ArrowRight'?1:-1));
+  if(($('#deck')||$('#cards'))&&!mask.open&&!$('#quest')&&!e.defaultPrevented&&document.body.classList.contains('exploring')&&['ArrowRight','ArrowLeft'].includes(e.key)){
+    e.preventDefault();($('#cards')?slide:go)(selected+(e.key==='ArrowRight'?1:-1));
   }
  });
  function quiet(d){beasts.hush();selected=d;scenery(d);document.body.classList.remove('exploring');music(world,false)}
- return {beasts,map,quiet,treasure,bot,stars,showLock};
+ return {beasts,profile,tabs,steps,challenge,map,quiet,atlas,bot,stars,showLock};
 }

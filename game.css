@@ -25,7 +25,7 @@
 .title{position:absolute;top:5%;left:50%;translate:-50% 0;flex-direction:column;color:white;white-space:nowrap;pointer-events:none}
 .title h1{font-size:calc(4.4 * var(--u));font-weight:1000;line-height:1.16;letter-spacing:.045em;transform:skew(-6deg);margin:0;color:white;-webkit-text-stroke:.13em #0b5daa;paint-order:stroke fill;text-shadow:0 .09em 0 #07468f,0 .15em .19em #05388166}
 .title b{font-size:clamp(12px,1.2vw,18px);padding:.13em 1em;color:#06487d;border-radius:30px;background:#e0f9ffda;margin-top:1.7vh}
-#deck{position:absolute;top:47%;left:50%;width:calc(80 * var(--u));height:calc(26 * var(--u));translate:-50% -50%;touch-action:pan-y}
+:is(#cards,#deck){position:absolute;top:47%;left:50%;width:calc(80 * var(--u));height:calc(26 * var(--u));translate:-50% -50%;touch-action:pan-y}
 .level{position:absolute;top:0;left:50%;width:calc(20.9 * var(--u));height:100%;translate:-50% 0;border-radius:18% / 15%;background:linear-gradient(135deg,#7ce4ff,#14baff 24%,#027ae8 66%,#0142be);border:calc(.3 * var(--u)) solid #0062c8;box-shadow:inset 0 3px 5px 2px #b3fcff,inset 0 -5px 0 2px #0149b7,0 5px 0 #0e419e,0 16px 25px #08438155;padding:0;font-size:calc(1.75 * var(--u));color:white;animation:appear .32s ease-out;line-height:1}
 @keyframes appear{from{transform:translateY(9px);opacity:.76}}
 .level.extra{background:linear-gradient(135deg,#9afff9,#2bcae2,#077aba)}
@@ -82,7 +82,7 @@
  .panorama{width:160%;margin-left:-30%}
  .title{top:12.8%}
  .title h1{font-size:clamp(33px,9vw,52px)}
- #deck{top:47.5%}
+ :is(#cards,#deck){top:47.5%}
  .level.prev{left:21%}.level.next{left:79%}
  .left{left:calc(50% - 46vw)}.right{right:calc(50% - 46vw)}
  .arrow{width:38px;height:38px;font-size:33px;top:113%}

@@ -1,3 +1,4 @@
+import {currentDay,localDate} from './journey.js';
 import {pathsFor} from './calendar.js';
 import {subjectSteps} from './beasts.js';
 import {expedition} from './game.js';
@@ -6,24 +7,23 @@ const book=loadState().winterCamp2026 ??= {};
 const $=s=>document.querySelector(s);
 const root=$('#root');
 // The map reads a compact index, never the question bank or answer keys.
-const days=Array.from({length:28},(_,i)=>i);
 const completed=(d,s)=>pathsFor(d,s).some(([id])=>book[id]?.done);
 const count=d=>[0,1,2].filter(s=>completed(d,s)).length;
 // Always resume at the first gap, even in old saves with later check-ins.
-const now=()=>days.find(d=>count(d)<3)??27;
+const now=()=>currentDay(book,count);
 const unlocked=d=>Number.isInteger(d)&&d>=0&&d<=now();
-const lock=d=>unlocked(d)?'':'disabled title="先完成第 '+(now()+1)+' 天的语数英打卡"';
+const lock=d=>unlocked(d)?'':'disabled title="'+(count(now())===3?'明天开放下一天':'完成当天打卡后，次日开放下一天')+'"';
 let day=now(),study,opening=0;
 const steps=(d,s)=>subjectSteps(book,d,s,completed(d,s),book.holidayRewards?.[d]?.requiredRoute?.[s]);
 const game=expedition({book,steps,save:saveState,completed,count,now,unlocked,lock,
- choose:home,enter:s=>open('task',s),detail:()=>open('camp'),log:()=>open('journal')});
+ choose:home,cancel:()=>{opening++},repair:e=>open("repair",e),free:()=>open("free"),enter:(s,i)=>open('task',{s,i}),detail:()=>open('camp'),log:fromHome=>open('journal',fromHome)});
 function home(d){
  opening++;
- day=d;
- game.map(day);
+ day=d??now();
+ if(d==null)game.atlas();else game.map(day);
  scrollTo(0,0);
 }
-$('#explore').onclick=()=>study?study.home():home(day);
+$('#explore').onclick=()=>study?.home();
 async function open(action,arg){
  const seq=++opening;
  if(!study){
@@ -43,21 +43,23 @@ async function open(action,arg){
      return;
    }finally{root.removeAttribute('aria-busy')}
  }
- study.open(day,action,arg);
+ study.open(action==='free'||action==='journal'&&arg===true?now():day,action,arg);
 }
 await restoreAccount(changed=>{
- if(changed&&$('#deck')&&!$('#popup').open&&!$('#quest'))home(now());
+ if(changed&&!$('#popup').open){if($('#calendar'))home();else if($('#settings'))game.profile();else if($('#deck'))home(unlocked(day)?day:now())}
 });
 day=now();
 const params=new URLSearchParams(location.search);
 const requested=Number(params.get('lesson')??params.get('day')??(day+1))-1;
-if(!unlocked(requested)){home(day);game.showLock()}
-else{
- day=requested;
- const task=params.get('task'),s=['chinese','math','english'].indexOf(task);
- if(params.has('lesson'))await open('focus');
- else if(s>=0)await open('task',s);
- else if(task==='camp')await open('camp');
- else if(params.get('lab')==='number')await open('lab');
- else home(day);
+if(!unlocked(requested)){home();game.showLock()}
+else home(params.has('day')||params.has('lesson')?requested:undefined);
+let date=localDate();
+function refresh(){
+ if(date===localDate()||$('#popup').open)return;
+ date=localDate();
+ if($('.extra-page'))open('free');
+ else if($('#calendar'))home();
+ else if($('#deck'))home(unlocked(day)?day:now());
 }
+setInterval(refresh,20000);
+document.addEventListener('visibilitychange',refresh);

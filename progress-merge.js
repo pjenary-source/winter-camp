@@ -29,10 +29,10 @@ export function mergeProgress(base, device, server, key = '') {
     return Array.from({length: Math.max(device.length, server.length)}, (_, i) =>
       mergeProgress(base?.[i], device[i], server[i]));
   }
-  if (['step', 'time'].includes(key) && typeof device === 'number' && typeof server === 'number') {
+  if (['step', 'time', 'hits'].includes(key) && typeof device === 'number' && typeof server === 'number') {
     return Math.max(device, server);
   }
-  if (/^(done|passed|ready|watched|hint|model|box[0-3])$/.test(key)) return server || device;
+  if (/^(done|passed|ready|hatched|claimed|watched|hint|model|box[0-3])$/.test(key)) return server || device;
   return device;
 }
 

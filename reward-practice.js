@@ -207,3 +207,9 @@ export function bonusQuestions(day,mode,priority=[]){
   const all=Array.from({length:5},(_,i)=>order.map(subject=>({subject,q:rows[subject][i]}))).flat();
   return mode==='review'?all.slice(0,5):all.slice(5);
 }
+
+// Alternate the skill each day. Every profile sees the same question for that day/subject.
+export function optionalQuestion(day,subject){
+ const pool=[...bonusQuestions(day,'review'),...bonusQuestions(day,'extra')];
+ return pool.filter(row=>row.subject===subject)[day%5].q;
+}
