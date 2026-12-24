@@ -45,14 +45,22 @@ async function open(action,arg){
  }
  study.open(action==='free'||action==='journal'?now():day,action,arg);
 }
-await restoreAccount(changed=>{
- if(changed&&!$('#popup').open){if($('#calendar'))home();else if($('#settings'))game.profile();else if($('#deck'))home(unlocked(day)?day:now())}
-});
-day=now();
+function onRestore(changed){
+ if(!changed||$('#popup').open)return;
+ if($('#calendar'))home();
+ else if($('#settings'))game.profile();
+ else if($('#deck'))home(unlocked(day)?day:now());
+}
 const params=new URLSearchParams(location.search);
+const directLink=params.has('day')||params.has('lesson');
+if(directLink){
+ await restoreAccount(onRestore);
+ day=now();
+}
 const requested=Number(params.get('lesson')??params.get('day')??(day+1))-1;
 if(!unlocked(requested)){home();game.showLock()}
 else home(params.has('day')||params.has('lesson')?requested:undefined);
+if(!directLink)void restoreAccount(onRestore);
 let date=localDate();
 function refresh(){
  if(date===localDate()||$('#popup').open)return;

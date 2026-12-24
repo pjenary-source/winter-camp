@@ -44,7 +44,7 @@ function music(w,on){
 export function expedition({book,steps,save,completed,count,now,unlocked,lock,choose,cancel,enter,detail,log,repair,free}){
  // A synced profile may replace the expedition preferences.
  const state=()=>book.expedition??={};
- const mask=$('#popup'),background=$('#land'),root=$('#root');
+ const mask=$('#popup'),background=$('#land'),root=$('#root'),header=$('#page-header');
  let selected=0,world=-1;
  const beasts=constellation({state,save,count,steps,popup,close,bot:()=>bot(),
    refresh:()=>$('#deck')?map(selected):$('#pack-page')?pack():atlas(selected)});
@@ -150,6 +150,7 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
    all('#popup [data-day]').forEach(b=>b.onclick=()=>atlas(+b.dataset.day));
  }
  function atlas(d=now()){
+   header.hidden=true;
    cancel();close();selected=d;scenery(d);document.body.classList.add('exploring');sound();
    root.innerHTML=`<section id="calendar">
    <div class="hud"><div><button id="world">第 ${world+1} 章　${worlds[world]}<span class="chapter-chevron" aria-hidden="true"></span></button></div>${d===now()?'':'<div><button id="jump">回当前关</button></div>'}</div>
@@ -187,6 +188,7 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
    atlas(n);
  }
  function tabs(active){
+   header.hidden=true;
    root.insertAdjacentHTML('beforeend',`<nav class="dock" aria-label="主导航"><button id="home-tab">${art('compass')}探险</button><button id="free">${art('lantern')}问答</button><button id="mine">${art('bot')}我的</button></nav>`);
    $('#'+active).setAttribute('aria-current','page');
    $('#home-tab').onclick=()=>atlas();
@@ -223,6 +225,7 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
    const button=$('#explore');
    button.setAttribute('aria-label','返回'+destination);
    button.onclick=goBack;
+   header.hidden=false;
  }
  function pack(){
    cancel();quiet(selected);
@@ -239,6 +242,7 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
  }
  function openStudy(s,i){if(!unlocked(selected))return showLock();close();enter(s,i)}
  function map(d){
+   header.hidden=true;
    beasts.hush();selected=d;scenery(d);document.body.classList.add('exploring');sound();
    const companion=beasts.companion(d);
    routes({
@@ -260,6 +264,6 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
     e.preventDefault();($('#cards')?slide:go)(selected+(e.key==='ArrowRight'?1:-1));
   }
  });
- function quiet(d){beasts.hush();selected=d;scenery(d);document.body.classList.remove('exploring');music(world,false)}
+ function quiet(d){header.hidden=true;beasts.hush();selected=d;scenery(d);document.body.classList.remove('exploring');music(world,false)}
  return {beasts,aiSettings,backTo,profile,tabs,steps,challenge,map,quiet,atlas,bot,hammers,showLock};
 }

@@ -2,7 +2,6 @@
 .panorama{width:100%;height:100%;display:block}
 
 
-.exploring header{display:none}
 .exploring main{position:relative;height:100dvh;min-height:385px;width:100%;padding:0;overflow:hidden;user-select:none;--u:min(1vw,1.67dvh);--pop:0 4px 0 #3671ac69,0 7px 16px #173b7140}
 .smoke{animation:rise 6s linear infinite;transform-origin:65px -235px}
 @keyframes rise{from{opacity:.92}to{opacity:0;transform:translate(65px,-117px) scale(3.2)}}

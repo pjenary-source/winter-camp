@@ -9,8 +9,13 @@
 <link rel="stylesheet" href="journey.css"></head>
 <body>
 <div id="land" aria-hidden="true"></div>
-<header><div><button id="explore" class="nav-back" aria-label="返回探索地图">返回</button></div></header>
-<main id="root"></main>
+<header id="page-header" hidden><div><button id="explore" class="nav-back" aria-label="返回探索地图">返回</button></div></header>
+<main id="root">
+  <section class="startup" aria-label="雪境探险家">
+    <h1>雪境探险家</h1>
+    <p role="status">正在加载探险……</p>
+  </section>
+</main>
 <dialog id="popup" aria-label="雪境探险家"></dialog>
 <script type="module" src="app.js"></script>
 </body></html>
