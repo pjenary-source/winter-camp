@@ -227,6 +227,14 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
    button.onclick=goBack;
    header.hidden=false;
  }
+ function panelHTML(day,label,body){
+   const s=names.findIndex(name=>label.startsWith(name));
+   const tag=s===-1?'探险档案':names[s]+' · 第 '+(day+1)+' 天';
+   const topic=s===-1?label:label.split('·').at(-1).trim();
+   return `<section class="panel t${s}"><div class="ribbon">${art(['book','math','english'][s]||'book')}<div><small>${tag}</small><b>${topic}</b></div></div>
+ <article class="paper">${body}</article>
+ <aside class="guide">${beasts.guide(day)}</aside></section>`;
+ }
  function pack(){
    cancel();quiet(selected);
    root.innerHTML='<section id="pack-page"><h1>神兽背包</h1><div id="pets"></div></section>';
@@ -265,5 +273,5 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
   }
  });
  function quiet(d){header.hidden=true;beasts.hush();selected=d;scenery(d);document.body.classList.remove('exploring');music(world,false)}
- return {beasts,aiSettings,backTo,profile,tabs,steps,challenge,map,quiet,atlas,bot,hammers,showLock};
+ return {beasts,aiSettings,backTo,panelHTML,profile,tabs,steps,challenge,map,quiet,atlas,bot,hammers,showLock};
 }

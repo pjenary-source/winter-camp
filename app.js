@@ -3,6 +3,7 @@ import {currentDay,localDate} from './journey.js';
 import {pathsFor} from './calendar.js';
 import {subjectSteps} from './beasts.js';
 import {expedition} from './game.js';
+import {createQuestions} from './qa.js';
 import {loadState,saveState,restoreAccount} from './web.js';
 const book=debug?simulation:(loadState().winterCamp2026 ??= {});
 const $=s=>document.querySelector(s);
@@ -15,9 +16,17 @@ const now=()=>currentDay(book,count);
 const unlocked=d=>Number.isInteger(d)&&d>=0&&d<28&&(debug||d<=now());
 const lock=d=>unlocked(d)?'':'disabled title="'+(count(now())===3?'明天开放下一天':'完成当天打卡后，次日开放下一天')+'"';
 let day=now(),study,opening=0;
+const save=debug?saveSimulation:saveState;
 const steps=(d,s)=>subjectSteps(book,d,s,completed(d,s),book.holidayRewards?.[d]?.requiredRoute?.[s]);
-const game=expedition({book,steps,save:debug?saveSimulation:saveState,completed,count,now,unlocked,lock,
- choose:home,cancel:()=>{opening++},repair:e=>open("repair",e),free:()=>open("free"),enter:(s,i)=>open('task',{s,i}),detail:()=>open('camp'),log:()=>open('journal')});
+const game=expedition({book,steps,save,completed,count,now,unlocked,lock,
+ choose:home,cancel:()=>{opening++;qa.close()},repair:e=>open("repair",e),free:openQuestions,enter:(s,i)=>open('task',{s,i}),detail:()=>open('camp'),log:()=>open('journal')});
+const qa=createQuestions({book,game,now,saveState:save});
+function openQuestions(){
+ opening++;
+ root.removeAttribute('aria-busy');
+ study?.leave();
+ qa.open();
+}
 function home(d){
  opening++;
  day=d??now();
@@ -43,7 +52,7 @@ async function open(action,arg){
      return;
    }finally{root.removeAttribute('aria-busy')}
  }
- study.open(action==='free'||action==='journal'?now():day,action,arg);
+ study.open(action==='journal'?now():day,action,arg);
 }
 function onRestore(changed){
  if(!changed||$('#popup').open)return;
@@ -65,7 +74,7 @@ let date=localDate();
 function refresh(){
  if(date===localDate()||$('#popup').open)return;
  date=localDate();
- if($('.extra-page'))open('free');
+ if($('.extra-page'))openQuestions();
  else if($('#calendar'))home();
  else if($('#deck'))home(unlocked(day)?day:now());
 }

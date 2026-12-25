@@ -1,4 +1,3 @@
-import {guard,messages,finalAnswer,readAloud,prepareVoice} from './questions.js';
 import {debug,gradeTest,grading,saveSimulation} from './debug.js';
 import {icon,media} from './media.js';
 import {optionsFor,plan,guideHTML} from './mixed.js';
@@ -12,7 +11,7 @@ import {rewardRecord,beginReward,recordMiss,finishReward} from './rewards.js';
 import {received,optionalMinutes,claimed,completion,mistakes,weekErrors,minutes} from './journey.js';
 import {handwrite} from './input.js';
 import {briefings,briefingFor,transferQuestion} from './transfer.js';
-import {saveState,todayStr,configured,requestText} from './web.js';
+import {saveState,todayStr,configured} from './web.js';
 export function createStudy({book,game,completed,count,now,unlocked,lock,returnHome}){
 const $=s=>document.querySelector(s);
 const root=$('#root');
@@ -61,8 +60,6 @@ function labGate(s,resume){
 function screen(html,quiet=true){
  cleanup(); cleanup=()=>{};if(quiet)game.quiet(day);game.backTo('探索地图',home);root.innerHTML=html;scrollTo(0,0);
 }
-const art=(name,cls='')=>`<img class="${cls}" alt="" src="${icon(name)}" draggable="false">`;
-const icons=['book','math','english'];
 function schedule(d,s,t,v){
  if(v?.mixPlan)return v.mixPlan;
  const recent=[],settled=new Set();
@@ -106,87 +103,6 @@ function camp(){
  root.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>visit(+b.dataset.day,camp));
  $('#resume').onclick=home;
 }
-function free(){
- day=now();
- const history=days.flatMap(d=>names.map((name,s)=>({d,s,name,entry:book.optional?.[d]?.[s]}))).filter(({d,entry})=>d<day&&entry?.claimed&&entry.answer).reverse();
- const pending=days.flatMap(d=>names.map((name,s)=>({d,s,name,entry:book.optional?.[d]?.[s]})))
-   .filter(({d,entry})=>d<day&&(entry?.passed||entry?.answer)&&!entry.claimed);
- screen(`<section class="personal extra-page"><h1>问答</h1>
- <div class="summary">${art('lantern')}<div><h2>第 ${day+1} 天　已领 ${optionalMinutes(book,day)} / 6 分钟</h2>提问不限次，每科每天首次听完得 2 分钟</div></div>
- <div class="options">${names.map((name,s)=>{
-   const v=book.optional?.[day]?.[s];
-   return `<button data-extra="${day}-${s}">${art(icons[s])}${name}<small>${v?.claimed?'✓ 已领 2 分钟 · 继续问':v?.answer?'继续问答 · +2 分钟':v?.passed?'领取 2 分钟':'去提问'}</small></button>`;
- }).join('')}${pending.map(({d,s,name})=>`<button data-extra="${d}-${s}">第 ${d+1} 天 · ${name}　待完成</button>`).join('')}</div>
- ${history.length?`<details class="options"><summary>往日问答 · 重听</summary>${history.map(({d,s,name,entry})=>`<button data-extra="${d}-${s}">第 ${d+1} 天 · ${name}<small>${esc(entry.question.slice(0,12))}</small></button>`).join('')}</details>`:''}
- </section>`);
- root.querySelectorAll('[data-extra]').forEach(b=>b.onclick=()=>optional(...b.dataset.extra.split('-').map(Number)));
- game.tabs('free');
-}
-async function optional(d,s){
- const entry=((book.optional??={})[d]??={})[s]??={};
- const examples=['比喻和拟人怎么区分？','为什么分数相加要先通分？','什么时候用过去时？'];
- panel(names[s]+' · 知识问答',`<section class="qa"><h1>第 ${d+1} 天 · ${names[s]}问答</h1><div id="conversation"></div><p id="qa-status" role="status"></p><div id="composer"></div><button id="qa-back">返回问答</button></section>`);
- $('.daily-steps')?.remove();
- const area=$('#conversation'),status=$('#qa-status');
- game.backTo('问答',free);$('#qa-back').onclick=free;
- let dispose=()=>{};
- cleanup=()=>dispose();
- function collect(){
-   if(!area.isConnected||book.optional?.[d]?.[s]!==entry)return;
-   if(!entry.claimed){entry.claimed=todayStr();saveState();status.textContent='★ 已获得 2 分钟游戏时间！'}
-   else status.textContent='✓ 已领 2 分钟，欢迎继续提问！';
- }
- function listen(auto){
-   dispose();
-   const history=(entry.recent||[]).map(turn=>`<p class="qa-question">${esc(turn.question)}</p><div class="qa-answer">${esc(turn.answer)}</div>`).join('');
-   area.innerHTML=`${history?`<details><summary>前面的问答</summary>${history}</details>`:''}<p class="qa-question">${esc(entry.question)}</p><button id="play-reply" class="primary">▶ 朗读回答</button><div class="qa-answer">${esc(entry.answer)}</div>`;
-   status.textContent=entry.claimed?'✓ 已领 2 分钟':'完整听完，自动获得 2 分钟。';
-   const button=$('#play-reply');
-   button.after(status);
-   dispose=readAloud(entry.answer,button,status,collect,auto&&book.expedition?.readAnswers!==false);
-   if(auto)button.scrollIntoView({block:'nearest'});
- }
- if(entry.answer)listen(d===now()&&!entry.claimed);
- if(entry.passed&&!entry.claimed&&!entry.answer){
-   area.innerHTML='<button class="primary">领取原挑战奖励 · 2 分钟</button>';
-   area.firstChild.onclick=()=>{collect();area.replaceChildren()};
- }
- if(d!==now())return;
- const composer=$('#composer'),ready=await configured();
- if(!area.isConnected)return;
- if(!ready){
-   composer.innerHTML='<p>请家长先到「我的 → 设置 → AI 设置」配置 API，就能提问啦。</p><button id="setup-api" class="primary">去 AI 设置</button>';
-   $('#setup-api').onclick=()=>game.aiSettings(()=>{if(area.isConnected)optional(d,s)});
-   return;
- }
- composer.innerHTML=`<label><span></span><textarea maxlength="180" rows="3"></textarea></label><small>请勿发原题、姓名或联系方式。AI 会参考最近的同科问答和薄弱知识点。</small><button id="ask" class="primary">提交问题</button><p role="status"></p>`;
- if(!entry.answer)status.textContent=entry.claimed?'本日奖励已领取。':'不限次数，每科每天首次听完得 2 分钟。';
- const ask=$('#ask'),input=composer.querySelector('textarea'),hint=composer.querySelector('p');
- function reset(){
-   input.value='';
-   composer.querySelector('span').textContent=entry.answer?'继续追问，或换个知识点':'你对哪个知识点还有疑问？';
-   input.placeholder=entry.answer?'比如，能再举个例子吗？':'比如，'+examples[s];
-   hint.textContent='';
- }
- reset();
- ask.onclick=async()=>{
-   const question=input.value.trim();
-   if(ask.disabled)return;
-   if(d!==now())return free();
-   const notice=guard(question);
-   if(notice){hint.textContent=notice;return}
-   if(book.expedition?.readAnswers!==false)prepareVoice();
-   ask.disabled=input.disabled=true;hint.textContent='正在整理讲解…';
-   try{
-     const answer=finalAnswer(await requestText(messages(book,d,s,question)));
-     if(!area.isConnected)return;
-     if(!answer){hint.textContent='换个知识点问问吧。只讲方法，不代做题。';return}
-     if(entry.answer)entry.recent=[...(entry.recent||[]),{question:entry.question,answer:entry.answer}].slice(-3);
-     Object.assign(entry,{question,answer});saveState();reset();listen(true);
-   }catch{hint.textContent='暂时没收到完整讲解，请检查网络和 AI 设置后重试。'}
-   finally{ask.disabled=input.disabled=false}
- };
-}
 function repair({d,s,key,id:uid}){
  const route=book.holidayRewards[d]?.requiredRoute?.[s];
  const t=route?.startsWith('focus-')?focus[d]:subjects[s][d];
@@ -206,11 +122,7 @@ function meter(index,total){
 }
 function panel(label,body){
  const s=names.findIndex(n=>label.startsWith(n));
- const tag=s===-1?'探险档案':names[s]+' · 第 '+(day+1)+' 天';
- const topic=s===-1?label:label.split('·').at(-1).trim();
- screen(`<section class="panel t${s}"><div class="ribbon">${art(icons[s]||'book')}<div><small>${tag}</small><b>${topic}</b></div></div>
- <article class="paper">${body}</article>
- <aside class="guide">${game.beasts.guide(day)}</aside></section>`);
+ screen(game.panelHTML(day,label,body));
  if(s>=0){
    $('.panel .paper').insertAdjacentHTML('afterbegin','<div class="daily-steps"></div>');
    game.beasts.update(day);
@@ -907,9 +819,8 @@ function open(d,action,arg){
    journal();
    game.backTo('我的',game.profile);
  }
- else if(action==='free')free();
  else if(action==='repair')repair(arg);
  else camp();
 }
-return {open,home};
+return {open,leave:()=>{cleanup();cleanup=()=>{}}};
 }
