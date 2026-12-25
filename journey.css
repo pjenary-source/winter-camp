@@ -38,9 +38,20 @@ body:has(.startup) #land{background:linear-gradient(#c5eaff,#effaff 75%,#fff)}
 .ink .suggest button{overflow:hidden}
 .ink:has(canvas[hidden]) :is(.suggest,small){display:none}
 .ink:has(canvas[hidden]) .ink-tools button:not(:last-child){display:none}
-.ink-parent{margin:8px auto;padding:8px;border:1px solid #a5c9df;border-radius:12px;background:#f0f9ff}
-.ink-parent label{display:block;margin:0 auto 6px}
-.ink-parent input{display:block;width:min(100%,240px);margin:4px auto}
+.ink-tools{display:flex;gap:4px;justify-content:center}
+.ink-parent{
+ width:min(320px,90vw);max-height:90dvh;margin:auto;padding:22px;
+ border:3px solid white;border-radius:24px;color:var(--ink);background:linear-gradient(white,#e4f5ff);
+ box-shadow:0 6px #80bddc,0 18px 50px #04204759
+}
+.ink-parent::backdrop{background:#08254899}
+body:has(.ink-parent[open]){overflow:hidden}
+.ink-parent h2{margin:0;font-size:20px}
+.ink-parent label{display:block;text-align:left;margin:14px 0}
+.ink-parent input{display:block;width:100%;margin-top:5px}
+.ink-parent>div{display:flex;flex-direction:row-reverse;gap:12px;margin-top:16px}
+.paper .ink .ink-parent button{flex:1;min-height:44px;margin:0;font-size:16px}
+.ink-parent [role=status]{margin:8px 0;font-size:14px;color:#973615}
 .ink-parent [role=status]:empty{display:none}
 #parent-password-form [hidden]{display:none!important}
 @media(max-width:520px){
@@ -63,10 +74,10 @@ body:has(#calendar) #land:after{background:none}
 }
 
 .iq .iq-bottom{justify-content:center}
-header>div,.iq .iq-top{--back-inset:max(12px,env(safe-area-inset-left),2vw);--back-top:max(12px,env(safe-area-inset-top))}
+header>div,.iq .iq-top,.reward-top{--back-inset:max(12px,env(safe-area-inset-left),2vw);--back-top:max(12px,env(safe-area-inset-top))}
 header>div{width:auto;margin:0;padding:var(--back-top) 0 0 var(--back-inset)}
 .iq .iq-top{left:var(--back-inset);right:var(--back-inset);top:var(--back-top)}
-header .nav-back,.iq .nav-back{
+header .nav-back,.iq .nav-back,.reward-top .nav-back{
  display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 16px 2px;
  min-height:44px;box-sizing:border-box;font-family:inherit;font-size:16px;font-weight:800;line-height:1.2;
  background:var(--frost);color:#104f8b;border:2px solid white;border-radius:24px;

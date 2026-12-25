@@ -55,51 +55,93 @@ export function finalAnswer(raw){
  return answer.trim();
 }
 
-// Each utterance must start and finish while its page is visible.
-export function readAloud(text,button,status,finish){
- let current,timer;
+// 在提交问题的点击事件中让浏览器开始加载语音列表。
+export function prepareVoice(){
+ try{
+   const synth=window.speechSynthesis;
+   synth?.getVoices?.();
+   if(synth?.paused)synth.resume();
+ }catch{} // 设备不支持时仍然可以提问。
+}
+function phrases(text){
+ const parts=[];
+ for(let sentence of text.match(/[^。！？；!?;\n]+[。！？；!?;]*/gu)||[]){
+   sentence=sentence.trim();
+   while(sentence.length>26){
+     const head=sentence.slice(0,26);
+     const split=Math.max(head.lastIndexOf('，'),head.lastIndexOf(','),head.lastIndexOf(' '));
+     const end=split>=8?split+1:26;
+     parts.push(sentence.slice(0,end));sentence=sentence.slice(end).trimStart();
+   }
+   if(sentence)parts.push(sentence);
+ }
+ // 标点单独成段时，有些语音引擎不发送开始或结束事件。
+ return parts.filter(part=>/[\p{L}\p{N}]/u.test(part));
+}
+export function readAloud(text,button,status,finish,auto=false){
+ const parts=phrases(text);
  const synth=window.speechSynthesis;
+ let index=0,current,timer,running=false,retried=false;
  function stop(message){
-   clearTimeout(timer);
+   running=false;clearTimeout(timer);
    const active=current;current=null;
    if(active)synth.cancel();
-   button.textContent='▶ 朗读回答';
+   button.textContent=index?'▶ 继续朗读':'▶ 朗读回答';
    if(message)status.textContent=message;
  }
- const failed=()=>stop('朗读没有完成，请点「朗读回答」重新播放。');
- function play(){
-   if(current)return stop('已停止。完整听完才能领取奖励。');
-   if(!synth||!window.SpeechSynthesisUtterance)return stop('设备不支持朗读，请使用支持语音合成的浏览器。');
-   if(document.hidden)return failed();
-   const parts=text.match(/[^。！？；\n]{1,52}[。！？；]?/gu)?.filter(x=>x.trim())||[];
-   if(!parts.length)return failed();
-   button.textContent='停止朗读';status.textContent='正在朗读…';
-   function next(){
-     try{
-       const u=current=new SpeechSynthesisUtterance(parts.shift());
-       u.lang='zh-CN';u.rate=.95;
-       let started=false;
-       timer=setTimeout(failed,5500);
-       u.onstart=()=>{
-         if(current!==u)return;
-         started=true;clearTimeout(timer);timer=setTimeout(failed,60000);
-       };
-       u.onerror=()=>{if(current===u)failed()};
-       u.onend=()=>{
-         if(current!==u)return;
-         if(!started||!button.isConnected||document.hidden)return failed();
-         clearTimeout(timer);current=null;
-         if(parts.length)return next();
-         stop();finish();
-       };
-       synth.speak(u);
-     }catch{failed()}
+ function failed(reason){
+   const blocked=reason==='not-allowed';
+   if(!blocked&&!retried&&!document.hidden&&button.isConnected){
+     retried=true;
+     clearTimeout(timer);current=null;synth.cancel();
+     status.textContent='朗读中断，正在重试这一段…';
+     timer=setTimeout(next,350);
+     return;
    }
+   stop((blocked?'浏览器限制了播放，':'')+'朗读没有完成，点上方按钮从这一段继续。');
+ }
+ function next(){
+   if(!running||!button.isConnected)return stop();
+   if(document.hidden)return hide();
+   try{
+     const u=current=new SpeechSynthesisUtterance(parts[index]);
+     u.lang='zh-CN';u.rate=.95;
+     const voice=synth.getVoices?.().find(v=>v.localService&&/^zh[-_](cn|hans)/i.test(v.lang));
+     if(voice)u.voice=voice;
+     let started=false;
+     timer=setTimeout(()=>failed('timeout'),10000);
+     u.onstart=u.onboundary=()=>{
+       if(current!==u)return;
+       started=true;clearTimeout(timer);
+       status.textContent='正在朗读 '+(index+1)+' / '+parts.length+'…';
+       timer=setTimeout(()=>failed('timeout'),22000);
+     };
+     u.onerror=e=>{if(current===u)failed(e.error)};
+     u.onend=()=>{
+       if(current!==u)return;
+       if(!started||document.hidden||!button.isConnected)return failed();
+       clearTimeout(timer);current=null;retried=false;
+       // 部分手机在 onend 中立即提交下一句会丢失播放请求。
+       if(++index<parts.length){timer=setTimeout(next,80);return}
+       index=0;stop();finish();
+     };
+     if(synth.paused)synth.resume();
+     synth.speak(u);
+   }catch{failed()}
+ }
+ function play(){
+   if(running)return stop('已停止。再次播放会从这一段继续。');
+   if(!synth||!window.SpeechSynthesisUtterance)return stop('设备不支持朗读，请使用支持语音合成的浏览器。');
+   if(!parts.length)return;
+   running=true;retried=false;
+   button.textContent='停止朗读';status.textContent='正在启动朗读…';
    next();
  }
- const hide=()=>{if(current&&document.hidden)failed()};
- document.addEventListener('visibilitychange',hide);
- window.addEventListener('pagehide',failed);
+ const hide=()=>{if(running)stop('朗读已暂停，点上方按钮继续。')};
+ const visibility=()=>{if(document.hidden)hide()};
+ document.addEventListener('visibilitychange',visibility);
+ window.addEventListener('pagehide',hide);
  button.onclick=play;
- return ()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',failed);stop()};
+ if(auto)play();
+ return ()=>{document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',hide);stop()};
 }

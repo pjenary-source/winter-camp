@@ -1,4 +1,4 @@
-import {guard,messages,finalAnswer,readAloud} from './questions.js';
+import {guard,messages,finalAnswer,readAloud,prepareVoice} from './questions.js';
 import {debug,gradeTest,grading,saveSimulation} from './debug.js';
 import {icon,media} from './media.js';
 import {optionsFor,plan,guideHTML} from './mixed.js';
@@ -10,7 +10,7 @@ import {focus,previousFocus,lessonId} from './focus.js';
 import {assess} from './grading.js';
 import {rewardRecord,beginReward,recordMiss,finishReward} from './rewards.js';
 import {received,optionalMinutes,claimed,completion,mistakes,weekErrors,minutes} from './journey.js';
-import {speakToText,handwrite} from './input.js';
+import {handwrite} from './input.js';
 import {briefings,briefingFor,transferQuestion} from './transfer.js';
 import {saveState,todayStr,configured,requestText} from './web.js';
 export function createStudy({book,game,completed,count,now,unlocked,lock,returnHome}){
@@ -139,16 +139,14 @@ async function optional(d,s){
  function listen(auto){
    dispose();
    const history=(entry.recent||[]).map(turn=>`<p class="qa-question">${esc(turn.question)}</p><div class="qa-answer">${esc(turn.answer)}</div>`).join('');
-   area.innerHTML=`${history?`<details><summary>前面的问答</summary>${history}</details>`:''}<p class="qa-question">${esc(entry.question)}</p><div class="qa-answer">${esc(entry.answer)}</div><button id="play-reply" class="primary">▶ 朗读回答</button>`;
+   area.innerHTML=`${history?`<details><summary>前面的问答</summary>${history}</details>`:''}<p class="qa-question">${esc(entry.question)}</p><button id="play-reply" class="primary">▶ 朗读回答</button><div class="qa-answer">${esc(entry.answer)}</div>`;
    status.textContent=entry.claimed?'✓ 已领 2 分钟':'完整听完，自动获得 2 分钟。';
    const button=$('#play-reply');
-   dispose=readAloud(entry.answer,button,status,collect);
-   if(auto){
-     area.scrollIntoView({block:'start'});
-     if(book.expedition?.readAnswers!==false)button.click();
-   }
+   button.after(status);
+   dispose=readAloud(entry.answer,button,status,collect,auto&&book.expedition?.readAnswers!==false);
+   if(auto)button.scrollIntoView({block:'nearest'});
  }
- if(entry.answer)listen(false);
+ if(entry.answer)listen(d===now()&&!entry.claimed);
  if(entry.passed&&!entry.claimed&&!entry.answer){
    area.innerHTML='<button class="primary">领取原挑战奖励 · 2 分钟</button>';
    area.firstChild.onclick=()=>{collect();area.replaceChildren()};
@@ -177,6 +175,7 @@ async function optional(d,s){
    if(d!==now())return free();
    const notice=guard(question);
    if(notice){hint.textContent=notice;return}
+   if(book.expedition?.readAnswers!==false)prepareVoice();
    ask.disabled=input.disabled=true;hint.textContent='正在整理讲解…';
    try{
      const answer=finalAnswer(await requestText(messages(book,d,s,question)));
@@ -581,16 +580,22 @@ function response(t,v,label,route){
  <div class="material">${esc(t.material)}</div>
  ${t.source?'<small>'+esc(t.source)+'</small>':''}
  <h2>${esc(t.question)}</h2>
- <textarea aria-label="我的回答" rows="4" maxlength="1000" placeholder="用自己的话讲讲，口述后也可以改字。">${esc(v.draft)}</textarea>
- <div class="row"><button id="mic">开始讲述</button>
+ <textarea aria-label="我的回答" rows="4" maxlength="1000" placeholder="点这里，用键盘上的麦克风说话，或直接打字。">${esc(v.draft)}</textarea>
+ <div class="row"><button id="mic" type="button">开始讲述</button>
  <button id="submit" class="primary">确认文字，交给 AI 点评</button></div>
  <p id="notice" role="status" class="muted"></p>
- <small>口述使用设备的语音服务。提交后，只把这道题、评分点和确认的文字交给家长配置的模型。请勿填写个人信息。</small>
+ <small>听写由输入法提供。提交后，只把这道题、评分点和确认的文字交给家长配置的模型。请勿填写个人信息。</small>
  <div id="result" aria-live="polite"></div>
  <details id="hint"><summary>看一条提示</summary><p>${esc(t.lesson)}</p></details>
  <div class="row"><button id="finish">回地图</button><span id="connection" class="muted"></span></div>`);
  const input=$('textarea'),submit=$('#submit'),mic=$('#mic'),notice=$('#notice'),result=$('#result'),connection=$('#connection');
- const stop=speakToText(input,mic,notice,t.language||'zh-CN');
+ mic.onclick=()=>{
+   // 在同一次点击中聚焦，手机才能弹出输入法。听写开关由输入法控制。
+   input.focus();
+   input.setSelectionRange(input.value.length,input.value.length);
+   navigator.virtualKeyboard?.show?.();
+   notice.textContent='请按键盘上的麦克风说话，文字出现后可以修改。';
+ };
  const finishWithoutGrade=()=>{
    const fresh=!completed(d,s);
    mark(v,d,s);
@@ -617,7 +622,7 @@ function response(t,v,label,route){
    submit.disabled=mic.disabled=input.disabled=waiting;
    submit.textContent=waiting?'正在逐项阅读…':!configured()?'保存回答并打卡':v.pending?'重试 AI 点评':v.reviews?'补充后再点评':'确认文字，交给 AI 点评';
    const last=v.reviews?.at(-1);
-   notice.textContent=waiting?'已保存你的回答，可以先去学另一科。':v.pending?(failure||(v.done?'已打卡，可继续补评。':'已保留回答，请重试点评或先打卡。')):v.done?'已打卡。看过反馈后可以补充理由。':'点开始讲述，或使用键盘上的麦克风听写。';
+   notice.textContent=waiting?'已保存你的回答，可以先去学另一科。':v.pending?(failure||(v.done?'已打卡，可继续补评。':'已保留回答，请重试点评或先打卡。')):v.done?'已打卡。看过反馈后可以补充理由。':'点「开始讲述」，再按键盘上的麦克风。';
    result.innerHTML=last?`<div class="material">上次提交　${esc(last.answer)}</div>${feedback(last)}`:'';
    if(v.needsOralMakeup&&!completed(d,s)){
      submit.disabled=true;
@@ -636,19 +641,18 @@ function response(t,v,label,route){
  update();
  const changed=()=>{update();result.scrollIntoView({block:'nearest'})};
  vListeners.set(v,changed);
- cleanup=()=>{stop();vListeners.delete(v)};
+ cleanup=()=>vListeners.delete(v);
  submit.onclick=async()=>{
    const answer=input.value.trim();
    if(!answer){notice.textContent='先用自己的话说一说，再提交。';return}
    if(debug&&grading()!=='normal'){
-     stop();v.draft=answer;
+     v.draft=answer;
      const ok=grading()==='right';
      if(!ok)recordMiss(startReward(d),s,'oral',route);
      mark(v,d,s,ok);notice.textContent=gradeTest({}).feedback;return;
    }
    failure='';
    if(!configured()){
-     stop();
      if(unchanged())return home();
      submitted=v.savedOral=v.draft=answer;input.value=answer;v.pending=true;
      if(v.done)saveState();else finishWithoutGrade();
@@ -657,7 +661,7 @@ function response(t,v,label,route){
    }
    v.savedOral=answer;
    const assisted=!!v.hint;
-   stop();v.draft=answer;v.pending=true;saveState();active.add(v);update();
+   v.draft=answer;v.pending=true;saveState();active.add(v);update();
    try{
      const review=await assess(t,answer);
      const firstReview=!v.reviews?.length;

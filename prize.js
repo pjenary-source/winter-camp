@@ -20,7 +20,7 @@ export function prizes({root,book,state,beasts,save,close,choose,repair,sound}){
    const controller=new AbortController(),{signal}=controller;
    dispose=()=>controller.abort();
    root.innerHTML=`<section id="reward-stage" class="reward-stage" aria-label="神兽奖励场景" tabindex="-1">
-     <div class="reward-top"><button type="button" class="reward-back">‹ 地图</button><div class="reward-hud"></div></div>
+     <div class="reward-top"><button type="button" class="nav-back reward-back" aria-label="返回探索地图">返回</button><div class="reward-hud"></div></div>
      <div class="reward-figure"></div><div class="reward-controls"></div><div class="reward-overlay" hidden></div>
    </section>`;
    const scene=root.querySelector('#reward-stage');
@@ -115,6 +115,7 @@ export function prizes({root,book,state,beasts,save,close,choose,repair,sound}){
        <div><strong>${item.name}</strong><span class="qa-life" role="progressbar" aria-label="神兽生命值" aria-valuemin="0" aria-valuemax="1500"><i></i><b></b></span><small></small></div>
      </div>`;
      figure.innerHTML=`<div class="reward-beast">${art(item.id,item.name)}${bolt}</div>`;
+     new Image().src=icon('star');
      const life=hud.querySelector('.qa-life'),hp=hud.querySelector('small'),beast=$('.reward-beast'),lightning=$('.reward-bolt');
      let hits=taken&&!rare?n:0;
      function updateHealth(){
@@ -128,11 +129,13 @@ export function prizes({root,book,state,beasts,save,close,choose,repair,sound}){
        if(!scene.isConnected||!overlay.hidden)return;
        overlay.innerHTML=`<div class="reward-radiance" aria-hidden="true">${sparks}</div>
          <section class="reward-medal" aria-labelledby="reward-title" tabindex="-1">
+           <div class="reward-plaque" aria-hidden="true"></div>
            <div class="reward-emblem" aria-hidden="true"><img src="${icon('star')}" alt="" draggable="false"></div>
            <h2 id="reward-title">${rare?'七宿勋章':'通关勋章'}</h2><p>${summary}</p>
            <strong class="reward-time">${amount}<span>分钟</span></strong>
            <button type="button" id="collect" class="reward-gold-button">${taken?'已领取 · 返回地图':'领取奖励'}</button>
          </section>`;
+       overlay.classList.toggle('reward-claimed',!!taken);
        overlay.hidden=false;
        $('.reward-medal').focus({preventScroll:true});
        const collect=$('#collect');

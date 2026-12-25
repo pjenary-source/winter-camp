@@ -1,60 +1,6 @@
 import {hasParentPassword,verifyParentPassword} from './debug.js';
 
-// Some mobile recognizers emit only interim text or never dispatch end after stop.
-export function speakToText(input,mic,notice,lang){
- const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
- const submit=document.querySelector('#submit');
- const hint='也可以点文字框，用键盘上的麦克风听写，或直接输入。';
- let current,timer,previous;
- function finish(message){
-   const r=current;
-   if(!r)return;
-   current=null;clearTimeout(timer);
-   r.onstart=r.onresult=r.onerror=r.onend=r.onspeechstart=null;
-   try{r.abort()}catch{}
-   input.readOnly=false;mic.disabled=false;mic.textContent=input.value?'继续讲述':'开始讲述';
-   submit.disabled=previous;
-   notice.textContent=message;
- }
- mic.onclick=()=>{
-   if(current){
-     mic.textContent='正在结束…';mic.disabled=true;
-     clearTimeout(timer);
-     timer=setTimeout(()=>finish(input.value?'已结束，已保留文字，请检查后提交。':'未收到转写。'+hint),1300);
-     try{current.stop()}catch{finish('已结束。'+hint)}
-     return;
-   }
-   if(!Speech||!window.isSecureContext){notice.textContent='当前浏览器或页面不支持语音识别。'+hint;input.focus();return}
-   const base=input.value;
-   previous=submit.disabled;
-   try{
-     const r=current=new Speech();
-     r.lang=lang;r.interimResults=true;r.continuous=false;
-     input.readOnly=submit.disabled=true;mic.textContent='结束讲述';
-     notice.textContent='正在启动麦克风…';
-     function watch(){
-       if(mic.disabled||current!==r)return;
-       clearTimeout(timer);
-       timer=setTimeout(()=>finish('长时间未收到识别结果。'+hint),15000);
-     }
-     r.onstart=()=>{notice.textContent='正在听，请说话…';watch()};
-     r.onspeechstart=()=>{notice.textContent='听到声音了，正在转写…';watch()};
-     r.onresult=e=>{
-       const text=Array.from(e.results,a=>a[0].transcript).join(lang.startsWith('en')?' ':'').trim();
-       if(!text)return;
-       input.value=(base+(base?' ':'')+text).slice(0,1000);
-       input.dispatchEvent(new Event('input'));
-       notice.textContent='正在转写，结束后可以修改。';watch();
-     };
-     r.onend=()=>finish(input.value!==base?'讲述已结束，请检查文字。':'没听清，请再试一次。'+hint);
-     r.onerror=e=>finish(({'not-allowed':'请允许浏览器使用麦克风。','audio-capture':'麦克风不可用。','no-speech':'没有听到声音。',network:'语音服务连接失败。'}[e.error]||'语音识别暂不可用。')+hint);
-     watch();r.start();
-   }catch{finish('无法启动语音识别。'+hint);notice.textContent='无法启动语音识别。'+hint}
- };
- return ()=>finish('');
-}
-
-// Geometry-only candidates. The answer key never participates in ranking.
+// 只比较笔迹和字库，不读取当前题目的答案。
 const alphabet={
  a:'8272211223355886877461 8189',b:'1119458286634225',c:'823213285988',d:'818922153281',e:'157565431324386986',
  f:'72422229 1565',g:'7372211325477762 71793618',h:'111925447579',i:'4349 4141',j:'63683618 6161',
@@ -73,17 +19,42 @@ function shape(lines){
  const points=lines.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
  const left=Math.min(...xs),top=Math.min(...ys),w=Math.max(...xs)-left,h=Math.max(...ys)-top;
  const size=Math.max(1,w,h),dx=Math.max(w,size*.32),dy=Math.max(h,size*.32);
- const cloud=new Set();
+ const cloud=new Set(),path=[];
+ // 最长横笔的位置和宽度能区分外轮廓相近的上下结构。
+ let bar=0,barY=0;
  for(const line of lines)line.forEach(([x,y],i)=>{
    const [a,b]=line[i-1]||line[i];
+   const [startX,startY]=line[0];
+   const width=(x-startX)/dx;
+   if(width>bar&&Math.abs(y-startY)/dy<width*.35){
+     bar=width;barY=((y+startY)/2-top)/dy;
+   }
    const steps=Math.max(1,Math.ceil(edge*Math.hypot((x-a)/dx,(y-b)/dy)));
    for(let j=1;j<=steps;j++){
-     const u=Math.round(grid/2+edge*(a+(x-a)*j/steps-left-w/2)/dx);
-     const v=Math.round(grid/2+edge*(b+(y-b)*j/steps-top-h/2)/dy);
+     const px=(a+(x-a)*j/steps-left-w/2)/dx,py=(b+(y-b)*j/steps-top-h/2)/dy;
+     const last=path.at(-1);
+     if(!i||Math.hypot(px-last[0],py-last[1])>=.12||i===line.length-1&&j===steps)path.push([px,py]);
+     const u=Math.round(grid/2+edge*px),v=Math.round(grid/2+edge*py);
      cloud.add(v*grid+u);
    }
  });
- return {points:[...cloud],aspect:(w-h)/size,count:lines.length};
+ const stride=Math.ceil(path.length/96);
+ return {points:[...cloud],path:stride>1?path.filter((_,i)=>i%stride===0):path,bar,barY,aspect:(w-h)/size,count:lines.length};
+}
+// 对齐书写轨迹，允许一笔连写标准字形里的几笔。
+function pathDistance(a,b){
+ const costs=new Float32Array(b.length+1).fill(Infinity);
+ costs[0]=0;
+ for(const [x,y] of a){
+   let diagonal=costs[0];
+   costs[0]=Infinity;
+   for(let j=1;j<=b.length;j++){
+     const prev=costs[j],p=b[j-1];
+     costs[j]=Math.min(diagonal,prev,costs[j-1])+(x-p[0])**2+(y-p[1])**2;
+     diagonal=prev;
+   }
+ }
+ return Math.sqrt(costs[b.length]/(a.length+b.length));
 }
 function field({points}){
  const values=new Uint8Array(grid*grid).fill(100);
@@ -112,17 +83,28 @@ let chinese;
 const letters=Object.entries(alphabet).map(([c,v])=>[c.toLowerCase(),shape(decode(v))]);
 export function candidates(lines,bank=letters){
  if(!lines.some(line=>line.length))return [];
- const a=shape(lines),map=field(a),scores=new Map();
+ const a=shape(lines.filter(line=>line.length)),map=field(a),scores=[];
  const han=bank!==letters;
  for(const [c,b] of bank){
    const gap=Math.abs(a.count-b.count);
-   if(han&&gap>Math.max(4,a.count*.5))continue;
-   const countCost=han?gap*.75/Math.sqrt(Math.max(a.count,b.count)):gap*.16;
-   const score=distance(b,map)+distance(a,b.map||=field(b))+Math.abs(a.aspect-b.aspect)*1.2+countCost;
-   const previous=scores.get(c);
-   if(previous===undefined||score<previous)scores.set(c,score);
+   if(han&&gap>Math.max(5,a.count*.8))continue;
+   const countCost=han?gap*.15/Math.sqrt(Math.max(a.count,b.count)):gap*.16;
+   const score=distance(b,map)+distance(a,b.map||=field(b))+Math.abs(a.aspect-b.aspect)*(han ? .4 : 1.2)+countCost
+     +(han?Math.abs(a.bar-b.bar)*3+Math.abs(a.barY-b.barY)*a.bar*2:0);
+   scores.push({c,b,score});
  }
- return [...scores].sort((a,b)=>a[1]-b[1]).slice(0,han?16:8).map(([c])=>c);
+ const byScore=(a,b)=>a.score-b.score;
+ scores.sort(byScore);
+ if(han){
+   // 笔顺和范字相差较大时，仍保留两个靠字形排在最前的字。
+   const outlines=scores.slice(0,2);
+   // 只对形状接近的字做动态时间规整，控制手机端的计算量。
+   scores.length=Math.min(scores.length,256);
+   for(const item of scores)item.score+=pathDistance(a.path,item.b.path)*32;
+   scores.sort(byScore);
+   return [...new Set([...scores.slice(0,6),...outlines,...scores.slice(6,8)])].slice(0,8).map(item=>item.c);
+ }
+ return [...new Set(scores.map(item=>item.c))].slice(0,8);
 }
 export function hanBank(data){
  return chinese||=Object.entries(data).map(([c,v])=>[c,shape(v)]);
@@ -133,15 +115,22 @@ export function handwrite(input,q,s){
  input.readOnly=true;
  const area=document.createElement('section');
  area.className='ink';
- area.innerHTML=`<small>每次写一个${han?'汉字':'字母'}，点选识别结果。</small>
+ area.innerHTML=`<small>${han?'每次写一个字，停笔后点选候选字。':'每次写一个字母，点选识别结果。'}</small>
  <canvas width="320" height="320" aria-label="手写板"></canvas><div class="suggest" aria-live="polite"></div>
  <div class="ink-tools"><button type="button">重写</button><button type="button">退格</button>${han?'':'<button type="button">空格</button>'}<button type="button">键盘输入</button></div>
- <div class="ink-parent" hidden><label>家长密码 <input type="password" autocomplete="current-password" aria-describedby="ink-password-status"></label>
- <button type="button">确认</button><button type="button">取消</button><p id="ink-password-status" role="status"></p></div>`;
+ <dialog class="ink-parent" aria-labelledby="ink-parent-title">
+ <h2 id="ink-parent-title">切换到键盘输入</h2>
+ <label>家长密码<input type="password" autocomplete="current-password" aria-describedby="ink-password-status" autofocus></label>
+ <p id="ink-password-status" role="status"></p>
+ <div><button type="button" class="primary">确认</button><button type="button">取消</button></div></dialog>`;
  input.form.querySelector('label').before(area);
  const canvas=area.querySelector('canvas'),ctx=canvas.getContext('2d'),list=area.querySelector('.suggest');
- let strokes=[],pointer,timer,seq=0;
+ const buttons=area.querySelectorAll('.ink-tools button');
+ const [rewrite,backspace,space]=buttons,keyboard=buttons[buttons.length-1];
+ const pause=han?700:230;
+ let strokes=[],pointer=null,timer,seq=0;
  function clear(){
+   pointer=null;
    clearTimeout(timer);seq++;strokes=[];list.replaceChildren();ctx.clearRect(0,0,320,320);
  }
  function write(value){
@@ -150,14 +139,14 @@ export function handwrite(input,q,s){
    input.dispatchEvent(new Event('input'));clear();
  }
  async function recognize(id){
-   if(!strokes.length)return;
+   if(seq!==id||!area.isConnected||!strokes.length||pointer!==null||input.disabled)return;
    try{
      if(han&&!chinese){
        list.textContent='加载本地字库…';
        const {default:data}=await import('./ink-data.js');
        hanBank(data);
      }
-     if(seq!==id)return;
+     if(seq!==id||!area.isConnected||input.disabled)return;
      list.replaceChildren();
      for(const c of candidates(strokes,han?chinese:letters)){
        const b=document.createElement('button');b.type='button';b.textContent=c;
@@ -179,7 +168,7 @@ export function handwrite(input,q,s){
    line.push([x,y]);
  }
  canvas.onpointerdown=e=>{
-   if(!e.isPrimary||input.disabled||strokes.length>=48)return;
+   if(!e.isPrimary||pointer!==null||input.disabled||strokes.length>=48)return;
    clearTimeout(timer);seq++;list.replaceChildren();pointer=e.pointerId;canvas.setPointerCapture(pointer);strokes.push([]);draw(e);
  };
  canvas.onpointermove=e=>{
@@ -188,17 +177,19 @@ export function handwrite(input,q,s){
  };
  function finishStroke(e){
    if(e.pointerId!==pointer)return;
-   pointer=null;timer=setTimeout(()=>recognize(seq),230);
+   pointer=null;
+   // 只识别本次停笔前的完整笔迹。继续写、清空或切换键盘都会作废这一轮。
+   const id=seq;
+   timer=setTimeout(()=>recognize(id),pause);
  }
  canvas.onpointerup=e=>{draw(e);finishStroke(e)};
  canvas.onpointercancel=canvas.onlostpointercapture=finishStroke;
- const buttons=area.querySelector('.ink-tools').querySelectorAll('button');
- const keyboard=buttons[buttons.length-1],gate=area.querySelector('.ink-parent');
+ const gate=area.querySelector('.ink-parent');
  const password=gate.querySelector('input'),status=gate.querySelector('[role=status]');
  const [confirm,cancel]=gate.querySelectorAll('button');
  let verification=0;
  function closeGate(){
-   verification++;gate.hidden=true;password.value=status.textContent='';confirm.disabled=false;
+   verification++;gate.close();password.value=status.textContent='';confirm.disabled=false;
  }
  function setKeyboard(enabled){
    clear();input.readOnly=!enabled;canvas.hidden=enabled;
@@ -225,17 +216,16 @@ export function handwrite(input,q,s){
    if(!e.isComposing)confirm.click();
  };
  cancel.onclick=closeGate;
- buttons[0].onclick=clear;buttons[1].onclick=()=>write(input.value.slice(0,-1));
- if(!han)buttons[2].onclick=()=>write(input.value+' ');
+ gate.oncancel=e=>{e.preventDefault();closeGate()};
+ rewrite.onclick=clear;backspace.onclick=()=>write(input.value.slice(0,-1));
+ if(!han)space.onclick=()=>write(input.value+' ');
  keyboard.onclick=()=>{
    if(input.disabled)return;
    if(!input.readOnly){setKeyboard(false);return}
-   if(!gate.hidden){closeGate();return}
-   gate.hidden=false;
    let configured=false;
    try{configured=hasParentPassword()}catch(error){console.error('Unable to read parent password',error)}
    password.closest('label').hidden=confirm.hidden=!configured;
    status.textContent=configured?'':'请家长先在「我的 → 设置 → 家长密码」中设置密码。';
-   if(configured)password.focus();
+   gate.showModal();
  };
 }
