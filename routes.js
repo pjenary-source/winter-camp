@@ -14,10 +14,10 @@ function lane(s,n,done){
  const sign=`<button class="iq-sign iq-pos" ${at(s,0)} data-subject="${s}" aria-label="${start}${names[s]}，已完成 ${n} / 5 关">
   ${art(['book','math','english'][s])}<span>${names[s]} <b>${n}/5</b></span></button>`;
  return `<div class="iq-lane iq-${s}" role="group" aria-label="${names[s]}小路">${sign}${Array.from({length:5},(_,i)=>{
-   const passed=i<n,active=debug||i===n;
+   const passed=i<n,next=i===n,active=!passed&&(debug||next);
    const status=passed?'已通过':active?'去挑战':'待解锁';
    return `<button class="iq-node iq-pos ${active?'iq-active':passed?'iq-passed':'iq-soon'}" ${at(s,i+1)} data-node="${s}-${i}"
-    aria-label="${names[s]}第 ${i+1} 关，${status}" ${active?'aria-current="step"':''}>
+    aria-label="${names[s]}第 ${i+1} 关，${status}" ${next?'aria-current="step"':''}>
     <span>${i+1}</span>${passed?art('star'):active?'<i></i>':''}
    </button>`;
  }).join('')}</div>`;

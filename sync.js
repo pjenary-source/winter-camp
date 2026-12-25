@@ -1,4 +1,4 @@
-import {debug,simulation,saveSimulation} from './debug.js';
+import {debug,simulation,saveSimulation,localParentPassword,useParentPasswordStore} from './debug.js';
 import {SYNC_URL} from './sync-config.js';
 import {applyProgress, mergeProgress} from './progress-merge.js';
 
@@ -6,6 +6,7 @@ const key = 'winter-camp-2026:' + new URL('.', import.meta.url).pathname;
 export const syncAvailable = !!SYNC_URL && !debug;
 const sessionKey = key + ':session';
 const cacheKey = key + ':sync';
+const passwordField = 'parentPasswordRecord';
 let token = syncAvailable ? read(sessionKey, '') : '';
 let cache = token ? read(cacheKey, null) : null;
 let serverCopy = cache?.base ?? {};
@@ -36,6 +37,36 @@ export const currentSettings = () => settings;
 export const currentProgress = () => progress;
 export const syncStatus = () => status;
 export const onSyncChange = callback => { change = callback; };
+
+function passwordRecord(progress) {
+  const record = progress?.[passwordField];
+  return typeof record === 'string' && /^[a-f0-9]{32}:[a-f0-9]{64}$/.test(record) ? record : '';
+}
+
+function localPasswordRecord() {
+  try { return localParentPassword.read(); }
+  catch { return ''; }
+}
+
+const debugAccount = debug && !!read(sessionKey, '');
+useParentPasswordStore({
+  read() {
+    if (debugAccount) return passwordRecord(read(cacheKey, null)?.base);
+    return token ? passwordRecord(serverCopy) : localParentPassword.read();
+  },
+  async write(value, previous) {
+    if (debugAccount) throw Error('请先退出调试模式，再修改家庭账号的家长密码。');
+    if (!token) return localParentPassword.write(value);
+    while (running) await running;
+    if (needsLogin()) throw Error('请重新登录后再修改家长密码。');
+    running = exchange({value, previous}).finally(() => { running = null; });
+    await running;
+  },
+  description() {
+    if (debugAccount) return '当前使用该账号上次同步的家长密码。';
+    return token ? '家长密码会同步到同一家庭账号的设备。' : '登录家庭账号后可以同步家长密码。';
+  }
+});
 
 async function api(path, method = 'GET', payload, timeout = 12000) {
   if(debug)throw Error("调试模式下账号服务已停用");
@@ -82,19 +113,31 @@ export async function syncNow() {
   return running;
 }
 
-async function exchange() {
+async function exchange(passwordChange) {
   status = '正在同步…';
   const before = clone(progress);
   try {
     let remote = await api('/profile');
     for (let attempt = 0; attempt < 4; attempt++) {
-      const merged = mergeProgress(serverCopy, clone(progress), remote.progress);
+      const serverPassword = passwordRecord(remote.progress);
+      if (passwordChange && serverPassword !== passwordChange.previous) {
+        serverCopy = {...serverCopy, [passwordField]: serverPassword};
+        throw Error('家长密码已在另一台设备更新，请用新密码重试。');
+      }
+      const merged = {...mergeProgress(serverCopy, clone(progress), remote.progress)};
+      // 已有账号密码优先，本机旧密码只在账号尚未设置时迁入。
+      const nextPassword = passwordChange?.value || serverPassword || localPasswordRecord();
+      if (nextPassword) merged[passwordField] = nextPassword;
+      else delete merged[passwordField];
       if (same(merged, remote.progress)) {
         applyProgress(progress, merged);
         serverCopy = remote.progress;
         settings = remote.settings;
         persist();
         put(key, null);
+        if (serverPassword) {
+          try { localParentPassword.clear(); } catch { /* Browser storage can be disabled. */ }
+        }
         status = '进度已同步';
         change(!same(before, progress));
         return;
@@ -102,6 +145,7 @@ async function exchange() {
       const local = clone(progress);
       const result = await api('/progress', 'PUT', {revision: remote.revision, progress: merged});
       if (result.conflict) { remote = result; continue; }
+      passwordChange = undefined;
       applyProgress(progress, mergeProgress(local, clone(progress), result.progress));
       serverCopy = result.progress;
       remote = result;

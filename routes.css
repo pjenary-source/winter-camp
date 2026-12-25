@@ -65,7 +65,9 @@ body[data-zone="3"] .iq-terrain{filter:hue-rotate(14deg) brightness(.84)}
  color:white;background:linear-gradient(#a6fff4,#31dcb4 23%,#0ab79d 57%,#01868a);text-shadow:0 .07em #008284;
  box-shadow:0 0 0 .11em white,0 .12em 0 .17em #006986,0 .24em 0 .14em #035375,0 .48em .25em #043f8055,inset 0 .05em .1em white;
 }
-.iq-passed img{position:absolute;width:64%;height:63%;bottom:-36%;right:-18%;filter:drop-shadow(0 .06em .04em #803e23aa)}
+.iq .iq-node>img{
+ position:absolute;width:39%;height:39%;bottom:-10%;right:-8%;filter:drop-shadow(0 .06em .04em #803e23aa)
+}
 .iq #route-chest{width:calc(var(--coin)*1.86);font-size:clamp(13px,calc(1.48 * var(--size)),29px);display:grid;place-items:center}
 #route-chest img{position:relative;width:90%;height:calc(1.3 * var(--coin));filter:drop-shadow(0 7px 4px #104d8b70)}
 #route-chest strong,.iq .buddy span,.iq-message{

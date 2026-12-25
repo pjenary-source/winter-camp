@@ -1,0 +1,51 @@
+.reward-stage{--gauge-brass:linear-gradient(145deg,#876242,#ffdd94 12%,#fff7db 17%,#b18042 36%,#6a402c 56%,#eaba6a 77%,#fff5ca 89%,#865639)}
+:is(.qa,.reward-stage) .qa-gauge{
+ --glint:#67fafa;--spirit:#164160;--shade:#073455;
+ font-size:var(--hud);display:flex;align-items:center;flex:1;min-width:0;isolation:isolate;position:relative;
+ height:var(--hud);text-shadow:0 1px 2px #020611
+}
+:is(.qa,.reward-stage) .qa-gauge:before,:is(.qa,.reward-stage) .qa-gauge:after{
+ position:absolute;content:"";inset:8% 0 9% 7%;background:var(--brass,var(--gauge-brass));z-index:-2;
+ clip-path:polygon(0 0,86% 0,91% 17%,100% 18%,100% 85%,92% 92%,28% 92%,24% 100%,0 100%)
+}
+:is(.qa,.reward-stage) .qa-gauge:after{
+ inset:calc(8% + 2px) 0 calc(9% + 2px) 7%;z-index:-1;
+ background:linear-gradient(100deg,#061b2d,var(--spirit) 45%,#0e1a30 88%);
+ box-shadow:inset 0 3px 6px #060f1c,inset 0 -10px 0 #0a0e20aa
+}
+:is(.qa,.reward-stage) .qa-portrait{
+ --shape:polygon(50% 0,88% 11%,100% 30%,91% 70%,50% 100%,9% 70%,0 30%,12% 11%);
+ width:1.06em;height:1.045em;background:var(--brass,var(--gauge-brass));position:relative;clip-path:var(--shape);flex:none;display:grid;place-items:center;
+ margin-right:.067em;isolation:isolate
+}
+:is(.qa,.reward-stage) .qa-portrait:before,:is(.qa,.reward-stage) .qa-portrait:after{
+ content:"";position:absolute;inset:.035em;clip-path:var(--shape);background:linear-gradient(#597993,#0c1223 14%,#081425 66%,var(--glint) 91%,#faf6dc);z-index:-2
+}
+:is(.qa,.reward-stage) .qa-portrait:after{
+ inset:.075em;background:radial-gradient(ellipse at 45% 68%,var(--glint),var(--shade) 53%,#03101d 74%);z-index:-1
+}
+:is(.qa,.reward-stage) .qa-portrait img{
+ display:block;width:92%;height:92%;object-fit:contain;position:absolute;inset:4%;transform:scaleX(-1);clip-path:var(--shape);
+ filter:drop-shadow(0 .04em .03em #031021) brightness(1.2) saturate(1.1)
+}
+:is(.qa,.reward-stage) .qa-gauge>div{flex:1;display:grid;min-width:0;position:relative;gap:.045em;padding-right:.105em;margin-top:-.075em}
+:is(.qa,.reward-stage) .qa-gauge strong{font-size:clamp(13px,1.4vw,19px);letter-spacing:.06em;color:#fff6d7;white-space:nowrap;line-height:1.25}
+:is(.qa,.reward-stage) .qa-gauge strong span{font-size:.8em;color:#fc8396;letter-spacing:0}
+:is(.qa,.reward-stage) .qa-gauge small{
+ position:absolute;right:12%;top:.23em;font-size:clamp(11px,1vw,14px);line-height:1.15;color:#dbf7ff;
+ font-variant-numeric:tabular-nums;white-space:nowrap
+}
+:is(.qa,.reward-stage) .qa-life{
+ display:block;position:relative;background:#120f1c;height:.24em;border-block:1px solid #b6cbe0;
+ clip-path:polygon(0 0,100% 0,calc(100% - .2em) 100%,0 100%);
+ box-shadow:inset 0 .04em .1em #020816
+}
+:is(.qa,.reward-stage) .qa-life i,:is(.qa,.reward-stage) .qa-life b,:is(.qa,.reward-stage) .qa-life:after{
+ display:block;position:absolute;inset:0 auto 0 0;width:var(--life,100%);
+ background:linear-gradient(#7cfff0,#1ef1bf 14%,#0bba9d 43%,#058377 49%,#00ada3 87%,#7ff7ed)
+}
+:is(.qa,.reward-stage) .qa-life i{background:#fff5b0;transition:width .4s .1s}
+:is(.qa,.reward-stage) .qa-life:after{
+ content:"";width:100%;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#04182880 calc(10% - 1px) 10%);
+ box-shadow:inset 0 0 3px #0d2139
+}

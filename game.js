@@ -1,6 +1,6 @@
 import {needsLogin} from './sync.js';
 import {account,aiSettings} from './web.js';
-import {debug,debugSettings,grading} from './debug.js';
+import {debug,parentSettings,grading} from './debug.js';
 import {prizes as hatchery} from './prize.js';
 import {routes} from './routes.js';
 import {received,minutes,mistakes,localDate} from './journey.js';
@@ -51,7 +51,7 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
  const bot=()=>skins.includes(state().skin)?state().skin:'bot';
  const progress=()=>days.reduce((n,d)=>n+count(d),0);
  const wins=()=>days.filter(d=>count(d)===3).length;
- const enabled=()=>!!state().sound&&!mask.open&&document.body.classList.contains('exploring')&&!document.hidden&&!$('#quest');
+ const enabled=()=>!!state().sound&&!mask.open&&document.body.classList.contains('exploring')&&!document.hidden&&!$('#quest,#reward-stage');
  function sound(){music(world,enabled())}
  document.addEventListener('visibilitychange',sound);
  document.addEventListener('pointerdown',()=>{if(enabled()&&audio?.state==='suspended')audio.resume()});
@@ -89,11 +89,11 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
  function hammers(d){
    return '<span class="hammers" role="img" aria-label="已获得 '+count(d)+' 把锤子">'+names.map((name,s)=>`<span title="${name}" class="${completed(d,s)?'lit':''}">🔨</span>`).join('')+'</span>';
  }
- const {pending,open:challenge,weekly}=hatchery({book,state,beasts,save,popup,close,choose,repair});
+ const {pending,open:challenge,prepare,weekly}=hatchery({root,book,state,beasts,save,close,choose,repair,sound});
  function simulate(d){
    const w=Math.floor(d/7),last=d%7===6;
    const n=grading()==='right'?0:grading()==='wrong'?15:mistakes(book,d).length;
-   popup('调试砸蛋',`<div class="simulation"><label>第 ${d+1} 天 · 模拟错题数
+   prepare(d,`<div class="simulation"><label>第 ${d+1} 天 · 模拟错题数
    <select id="miss-count">${Array.from({length:16},(_,i)=>`<option value="${i}" ${i===n?'selected':''}>${i} 题 · ${45-i*2} 分钟</option>`).join('')}</select></label>
    <button id="simulate" class="primary">集齐三锤 · 重新砸蛋</button>
    ${last?'<button id="simulate-week">直接测试每周特殊蛋</button><small>本周前六天模拟全对。修复时可切换到全部算对。</small>':''}</div>`);
@@ -114,7 +114,7 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
        else delete x.claims?.[day];
      }
      if(last){delete x.special?.[d];delete x.summoned?.[guardians[w].id]}
-     save();map(d);challenge(d);
+     save();challenge(d);
    }
    $('#simulate').onclick=()=>run(false);
    if(last)$('#simulate-week').onclick=()=>run(true);
@@ -213,12 +213,12 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
  if(debug){
    const button=document.createElement('button');
    button.id='lab-mode';button.textContent='调试';
-   button.onclick=()=>debugSettings(popup);document.body.append(button);
+   button.onclick=()=>parentSettings(popup);document.body.append(button);
  }
  function settings(){
-   popup('设置',`<div class="audio-prefs">${[['sound','背景音乐'],['speech','神兽语音'],['thunder','天罚音效'],['readAnswers','问答自动朗读']].map(([key,label])=>`<label>${label}<input type="checkbox" data-sound="${key}" ${(key==='sound'?state().sound:state()[key]!==false)?'checked':''}></label>`).join('')}<button id="ai-settings">AI 设置　›</button><button id="debug-settings">调试设置${debug?' · 已开启':''}　›</button></div>`);
+   popup('设置',`<div class="audio-prefs">${[['sound','背景音乐'],['speech','神兽语音'],['thunder','天罚音效'],['readAnswers','问答自动朗读']].map(([key,label])=>`<label>${label}<input type="checkbox" data-sound="${key}" ${(key==='sound'?state().sound:state()[key]!==false)?'checked':''}></label>`).join('')}<button id="ai-settings">AI 设置　›</button><button id="parent-password-settings">家长密码　›</button></div>`);
    $('#ai-settings').onclick=()=>aiSettings();
-   $('#debug-settings').onclick=()=>debugSettings(popup);
+   $('#parent-password-settings').onclick=()=>parentSettings(popup);
    all('[data-sound]').forEach(b=>b.onchange=()=>{state()[b.dataset.sound]=b.checked;save();sound()});
  }
  function backTo(destination,goBack){

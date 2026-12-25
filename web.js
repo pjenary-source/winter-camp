@@ -53,7 +53,7 @@ export function account(refresh=()=>{}){
  <label>探险家昵称<input id="profile-name" autocomplete="off" maxlength="12" placeholder="留空使用默认名称"></label>
  <small>仅显示在家庭账号的「我的」页。</small>
  <button id="save-name">保存昵称</button><div class="row"><button class="primary" id="sync-now">立即同步</button><button id="logout">退出登录</button></div>`:
- `<p>在各台设备使用同一个家庭账号，接续打卡和家长的 AI 设置。</p>
+ `<p>在各台设备使用同一个家庭账号，同步学习进度、家长密码和 AI 设置。</p>
  <form id="login"><label>用户名<input id="family-user" autocomplete="username" required maxlength="120"></label>
  <label>密码<input id="family-password" type="password" autocomplete="current-password" required maxlength="256"></label>
  <button class="primary" type="submit">登录并同步</button></form>`}

@@ -88,14 +88,17 @@ export function constellation({state,save,count,steps,popup,close,refresh,bot,ch
    const ally=companion(d);
    return ally?picture(ally):`<img alt="雪团" src="${icon(bot())}">`;
  }
- let voice,trigger,viewer;
+ let voice,trigger,viewer,cancelNarration;
  function stopViewer(){viewer?.abort();viewer=null}
  $('#popup').addEventListener('close',()=>{if(!$('#popup').open)stopViewer()});
- function hush(){
-   if(voice){voice.onended=voice.onerror=null;voice.pause();voice=null}
+ function hush(interrupted=false){
+   const cancel=cancelNarration;
+   cancelNarration=null;
+   if(voice){voice.onended=voice.onerror=voice.onplaying=voice.onwaiting=null;voice.pause();voice=null}
    if(trigger){trigger.textContent=trigger.dataset.label;trigger=null}
+   cancel?.(interrupted===true);
  }
- document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)hush(true)});
  window.addEventListener('pagehide',hush);
  $('#popup').addEventListener('close',()=>{if(!$('#popup').open)hush()});
  function play(item,lead,button){
@@ -154,12 +157,29 @@ export function constellation({state,save,count,steps,popup,close,refresh,bot,ch
      b.onclick=()=>{$('.star-detail .line').textContent='「'+beastLines[item.id][i]+'」';play(item,i,b)};
    }
  }
- function narrate(item,line){
+ function narrate(item,line,onFinish){
    hush();
-   if(state().speech===false)return;
+   if(state().speech===false){onFinish?.('muted');return}
    const clip=voice=new Audio(rewardAudio(item.id+'-'+line+'.mp3'));
-   clip.onended=clip.onerror=hush;
-   clip.play().catch(()=>{});
+   let timeout;
+   function finish(result){
+     if(clip!==voice)return;
+     hush();onFinish?.(result);
+   }
+   function waitForAudio(){
+     clearTimeout(timeout);
+     timeout=setTimeout(()=>finish('unavailable'),8000);
+   }
+   cancelNarration=interrupted=>{
+     clearTimeout(timeout);
+     if(interrupted)onFinish?.('interrupted');
+   };
+   clip.onended=()=>finish('ended');
+   clip.onerror=()=>finish('unavailable');
+   clip.onplaying=()=>clearTimeout(timeout);
+   clip.onwaiting=waitForAudio;
+   waitForAudio();
+   clip.play().catch(()=>finish('unavailable'));
  }
  function update(d){
    const display=$('.panel .daily-steps');
