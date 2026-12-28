@@ -1,7 +1,11 @@
 import {names} from './calendar.js';
 import {icon} from './media.js';
 import {optionalMinutes} from './journey.js';
+import {localAnswerVoice,playAnswerVoice,requestLocalVoice} from './answer-voice.js';
 import {todayStr,configured,requestText} from './web.js';
+import {sharedAnswerVoice} from './sync.js';
+
+const requestOnlineVoice=()=>localAnswerVoice()?requestLocalVoice:sharedAnswerVoice();
 
 const icons=['book','math','english'];
 const art=name=>`<img alt="" src="${icon(name)}" draggable="false">`;
@@ -55,7 +59,11 @@ async function optional(d,s){
    status.textContent=entry.claimed?'✓ 已领 2 分钟':'完整听完，自动获得 2 分钟。';
    const button=$('#play-reply');
    button.after(status);
-   dispose=readAloud(entry.answer,button,status,collect,auto&&book.expedition?.readAnswers!==false);
+   const text=entry.answer;
+   const autoplay=auto&&book.expedition?.readAnswers!==false;
+   const request=requestOnlineVoice();
+   dispose=request?playAnswerVoice(text,button,status,collect,autoplay,request,
+     ()=>readAloud(text,button,status,collect,true,true)):readAloud(text,button,status,collect,autoplay);
    if(auto)button.scrollIntoView({block:'nearest'});
  }
  if(entry.answer)listen(d===now()&&!entry.claimed);
@@ -129,7 +137,7 @@ function phrases(text){
  // 标点单独成段时，有些语音引擎不发送开始或结束事件。
  return parts.filter(part=>/[\p{L}\p{N}]/u.test(part));
 }
-function readAloud(text,button,status,finish,auto=false){
+function readAloud(text,button,status,finish,auto=false,afterOnlineFailure=false){
  const parts=phrases(text);
  const synth=window.speechSynthesis;
  let index=0,current,timer,running=false,retried=false;
@@ -160,7 +168,7 @@ function readAloud(text,button,status,finish,auto=false){
      const voice=synth.getVoices?.().find(v=>v.localService&&/^zh[-_](cn|hans)/i.test(v.lang));
      if(voice)u.voice=voice;
      let started=false;
-     timer=setTimeout(()=>failed('timeout'),10000);
+     timer=setTimeout(()=>failed('timeout'),4000);
      u.onstart=u.onboundary=()=>{
        if(current!==u)return;
        started=true;clearTimeout(timer);
@@ -185,7 +193,7 @@ function readAloud(text,button,status,finish,auto=false){
    if(!synth||!window.SpeechSynthesisUtterance)return stop('设备不支持朗读，请使用支持语音合成的浏览器。');
    if(!parts.length)return;
    running=true;retried=false;
-   button.textContent='停止朗读';status.textContent='正在启动朗读…';
+   button.textContent='停止朗读';status.textContent=afterOnlineFailure?'在线语音暂不可用，正在启动设备朗读…':'正在启动朗读…';
    next();
  }
  const hide=()=>{if(running)stop('朗读已暂停，点上方按钮继续。')};

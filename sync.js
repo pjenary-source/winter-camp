@@ -1,6 +1,7 @@
 import {debug,simulation,saveSimulation,localParentPassword,useParentPasswordStore} from './debug.js';
 import {SYNC_URL} from './sync-config.js';
 import {applyProgress, mergeProgress} from './progress-merge.js';
+import {fetchAnswerVoice} from './answer-voice.js';
 
 const key = 'winter-camp-2026:' + new URL('.', import.meta.url).pathname;
 export const syncAvailable = !!SYNC_URL && !debug;
@@ -37,6 +38,11 @@ export const currentSettings = () => settings;
 export const currentProgress = () => progress;
 export const syncStatus = () => status;
 export const onSyncChange = callback => { change = callback; };
+
+export function sharedAnswerVoice() {
+  if (needsLogin()) return null;
+  return (text, signal) => fetchAnswerVoice(SYNC_URL.replace(/\/+$/, '') + '/qa-voice', text, signal, token);
+}
 
 function passwordRecord(progress) {
   const record = progress?.[passwordField];
