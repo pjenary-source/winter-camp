@@ -93,10 +93,15 @@ header .nav-back,.iq .nav-back,.reward-top .nav-back{
 }
 #calendar{position:absolute;inset:0}
 
-#root .dock{position:fixed;z-index:8;bottom:max(2.4dvh,env(safe-area-inset-bottom));box-shadow:0 4px 12px #06457655,inset 0 -4px 0 #bad4eb}
+body:has(#root>.dock){min-height:100dvh;--dock-inset:max(2.4dvh,env(safe-area-inset-bottom))}
+#root .dock{z-index:8;bottom:var(--dock-inset);box-shadow:0 4px 12px #06457655,inset 0 -4px 0 #bad4eb}
 #root .dock button{flex:1;min-width:5.5em;background:none;color:#204574;box-shadow:none}
 #root .dock button[aria-current]{background:linear-gradient(#34beff,#117ceb);color:white;box-shadow:0 3px #0d60b4}
-body:not(.exploring):has(.dock) main{padding-bottom:125px;padding-top:24px}
+#root:has(>.personal+.dock){
+ display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;
+ width:100%;height:100dvh;padding:0 0 var(--dock-inset)
+}
+#root>.personal+.dock{position:static;translate:none}
 body:has(#pack-page) #land{background:linear-gradient(#0c224477,#04183a99),url(court.webp) center/cover}
 body:has(#pack-page) #land>*{display:none}
 #pack-page{margin:auto;width:min(800px,100%);color:white}
@@ -110,14 +115,17 @@ body:has(#pack-page) #land>*{display:none}
 @media(orientation:portrait) and (min-width:741px){#calendar .title{top:12%}}
 
 .home-guide{position:absolute;width:min(14vw,20vh);left:3%;bottom:8%;filter:drop-shadow(0 10px 5px #19568d77)}
-.personal{max-width:640px;margin:0 auto;padding-top:3dvh;color:#124474}
-.personal h1{color:white;font-size:32px;text-shadow:0 3px #075698;margin:0 0 16px}
-.personal .summary{display:flex;align-items:center;gap:15px;background:linear-gradient(115deg,#11569b,#138bcd);color:white;border:2px solid #fff;border-radius:24px;padding:18px;box-shadow:0 5px #14549355}
-.personal .summary h2{color:white;font-size:22px;margin:0}
-.personal .summary img{width:22%;max-width:98px}
-.personal .options{background:#fafdfffa;padding:4px 16px;border-radius:24px;box-shadow:0 6px 0 #628fb755;margin-top:18px}
+.personal{
+ width:100%;overflow:auto;color:#124474;
+ padding:max(clamp(10px,2dvh,22px),env(safe-area-inset-top)) max(3%,calc((100% - 640px)/2)) 12px
+}
+.personal h1{color:white;font-size:clamp(24px,6vw,28px);line-height:1.25;text-shadow:0 3px #075698;margin:0 0 10px}
+.personal .summary{display:flex;align-items:center;gap:12px;background:linear-gradient(115deg,#11569b,#138bcd);color:white;border:2px solid #fff;border-radius:24px;padding:10px 14px;box-shadow:0 5px #14549355}
+.personal .summary h2{color:white;font-size:20px;line-height:1.35;margin:0}
+.personal .summary img{width:clamp(44px,13vw,58px);aspect-ratio:1;object-fit:contain;flex:none}
+.personal .options{background:#fafdfffa;padding:4px 16px;border-radius:24px;box-shadow:0 6px 0 #628fb755;margin-top:12px}
 .personal .options .lab-bar{display:block;margin:0}
-.personal .options :is(button,.leave,#stars){display:flex;align-items:center;justify-content:flex-start;width:100%;gap:12px;position:static;color:#174672;background:transparent;box-shadow:none;text-decoration:none;border:0;border-radius:0;border-bottom:1px solid #cfe6f4;font-size:17px;font-weight:bold;min-height:64px;padding:10px 2px}
+.personal .options :is(button,.leave,#stars){display:flex;align-items:center;justify-content:flex-start;width:100%;gap:12px;position:static;color:#174672;background:transparent;box-shadow:none;text-decoration:none;border:0;border-radius:0;border-bottom:1px solid #cfe6f4;font-size:17px;font-weight:bold;min-height:56px;padding:7px 2px}
 .personal .options :is(button,.leave):after{content:"›";margin-left:auto;color:#5292bc;font-size:24px}
 .personal .options img,.personal #stars img{width:40px;height:40px;object-fit:contain}
 .personal .options .leave:before{content:"";width:40px;height:40px;background:var(--avatar) center/contain no-repeat}
@@ -131,12 +139,10 @@ body:has(#pack-page) #land>*{display:none}
 .personal .options .lab-bar button{flex-direction:row}
 
 .extra-page details summary{padding:13px 4px;cursor:pointer;font-weight:bold}
-.extra-page details[open]{margin-bottom:26px}
 .extra-page .options small{color:#09715b}
 
-.extra-page .summary h2{font-size:clamp(15px,4.6vw,20px);line-height:1.7}
-.extra-page .summary{padding:14px;gap:10px;font-size:clamp(13px,3.7vw,16px)}
-.extra-page .summary img{width:18%}
+.extra-page .summary h2{font-size:clamp(15px,4.6vw,20px)}
+.extra-page .summary{font-size:clamp(13px,3.7vw,16px)}
 @media(max-width:365px){.extra-page .options button{gap:5px;font-size:15px}.extra-page .options small{margin-left:0}}
 
 .qa label,.qa small,.qa button,.qa textarea,#debug-form label,.simulation label{display:block;width:100%;margin:12px 0;box-sizing:border-box}
