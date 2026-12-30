@@ -148,18 +148,29 @@ async function optional(d,s,conversationId,fromRecords){
  game.quiet(d);
  root.innerHTML=`<section class="qa-sheet t${s}" aria-labelledby="qa-title">
  <div class="qa-sheet-head"><h1 id="qa-title" tabindex="-1">${names[s]}问答</h1><small>第 ${d+1} 天</small></div>
- <div class="paper"><div id="conversation"></div><p id="qa-status" role="status"></p><p id="qa-read-reward" hidden></p><div id="qa-composer" hidden></div><button id="qa-followup" class="primary" type="button" hidden>继续追问 <span aria-hidden="true">→</span></button></div>
+ <div class="paper"><div id="conversation"></div><p id="qa-status" role="status"></p><p id="qa-voice-status" role="status"></p><p id="qa-read-reward" hidden></p><div id="qa-composer" hidden></div><button id="qa-followup" class="primary" type="button" hidden>继续追问 <span aria-hidden="true">→</span></button></div>
  </section>`;
  scrollTo(0,0);
  const area=$('#conversation'),status=$('#qa-status'),followup=$('#qa-followup'),reading=$('#qa-read-reward');
- const composer=$('#qa-composer');
+ const composer=$('#qa-composer'),voiceStatus=$('#qa-voice-status');
+ const keyboard=liftComposer(composer);
+ const voiceQueue=[];
  let ready=false;
+ let activeSpeaker;
  let stopVoice=()=>{};
  function stopPlayback(){
    stopVoice();
    stopVoice=()=>{};
+   activeSpeaker=undefined;
  }
- dispose=stopPlayback;
+ function playNext(){
+   if(area.isConnected&&!document.hidden&&!activeSpeaker?.classList.contains('is-playing'))voiceQueue.shift()?.();
+ }
+ dispose=()=>{
+   voiceQueue.length=0;
+   stopPlayback();
+   keyboard.dispose();
+ };
  followup.onclick=()=>void openComposer(true);
  game.backTo('问答',()=>open(fromRecords?d:null));
  function collect(byReading=false){
@@ -167,7 +178,7 @@ async function optional(d,s,conversationId,fromRecords){
    if(!area.isConnected||!entry||entry.claimed)return false;
    entry.claimed=todayStr();
    if(conversationId)entry.claimedConversation=conversationId;
-   status.textContent=byReading?'★ 阅读完成，已获得 2 分钟游戏时间！':'★ 已获得 2 分钟游戏时间！';
+   voiceStatus.textContent=byReading?'★ 阅读完成，已获得 2 分钟游戏时间！':'★ 已获得 2 分钟游戏时间！';
    return true;
  }
  function enableTranscript(){
@@ -180,35 +191,40 @@ async function optional(d,s,conversationId,fromRecords){
    const last=area.lastElementChild;
    if(last)area.scrollTop+=last.getBoundingClientRect().top-area.getBoundingClientRect().top;
  }
- function showConversation(auto=false,atLatest=false){
-   stopPlayback();
-   const turns=savedTurns();
-   enableTranscript();
-   area.innerHTML=turns.map(reply=>{
-     const label=completionLabel(reply);
-     const paragraphs=highlightAnswer(reply.answer,reply.highlights).split(/\r?\n+/).filter(line=>line.trim());
-     return `<div class="qa-turn">
+ function renderTurn(turn,reply,index){
+   const label=completionLabel(reply);
+   const paragraphs=highlightAnswer(reply.answer,reply.highlights).split(/\r?\n+/).filter(line=>line.trim());
+   turn.className='qa-turn';
+   turn.innerHTML=`
        ${questionBubble(reply.question)}
        <article class="qa-reply" aria-label="AI 讲解">
          <div class="qa-answer"><button class="qa-speaker" type="button" aria-label="朗读回答" title="朗读回答">${speaker}</button>
            ${paragraphs.map(line=>`<p>${line}</p>`).join('')}
          </div>
          <span class="qa-stamp"${label?'':' hidden'}>${label}</span>
-       </article>
-     </div>`;
-   }).join('');
-   status.textContent=subjectEntry()?.claimed?'✓ 已领 2 分钟':'听完一条回答，即可获得 2 分钟。';
-   followup.hidden=d!==now();
-   const actions=[...area.querySelectorAll('.qa-reply')].map((bubble,index)=>{
-     const button=bubble.querySelector('.qa-speaker');
-     const play=()=>{
-       stopPlayback();
-       const stop=listen(turns[index],index,button,bubble.querySelector('.qa-stamp'));
-       stopVoice=()=>{stop();button.onclick=play};
-     };
-     button.onclick=play;
-     return play;
+       </article>`;
+   const button=turn.querySelector('.qa-speaker');
+   const stamp=turn.querySelector('.qa-stamp');
+   function play(){
+     const queued=voiceQueue.indexOf(play);
+     if(queued!==-1)voiceQueue.splice(queued,1);
+     stopPlayback();
+     activeSpeaker=button;
+     const stop=listen(reply,index,button,stamp);
+     stopVoice=()=>{stop();button.onclick=play};
+   }
+   button.onclick=play;
+   return play;
+ }
+ function showConversation(auto=false,atLatest=false){
+   enableTranscript();
+   const actions=savedTurns().map((reply,index)=>{
+     const turn=document.createElement('div');
+     area.append(turn);
+     return renderTurn(turn,reply,index);
    });
+   voiceStatus.textContent=subjectEntry()?.claimed?'✓ 已领 2 分钟':'听完一条回答，即可获得 2 分钟。';
+   followup.hidden=d!==now();
    if(atLatest)scrollToLatest();
    if(auto&&book.expedition?.readAnswers!==false)actions.at(-1)?.();
  }
@@ -226,6 +242,7 @@ async function optional(d,s,conversationId,fromRecords){
    }
    function complete(byReading){
      stopReading();
+     if(voiceQueue.length)queueMicrotask(playNext);
      const reply=savedReply();
      if(!reply)return;
      const newStamp=!completionLabel(reply);
@@ -238,10 +255,11 @@ async function optional(d,s,conversationId,fromRecords){
      }
      const rewarded=collect(byReading);
      if(newStamp||rewarded)saveState();
-     if(!rewarded)status.textContent='已朗读完毕 · 已领 2 分钟。';
+     if(!rewarded)voiceStatus.textContent='已朗读完毕 · 已领 2 分钟。';
    }
    const finish=()=>complete(false);
    function unavailable(){
+     if(voiceQueue.length)queueMicrotask(playNext);
      if(subjectEntry()?.claimed||timer!==null||!button.isConnected)return;
      let remaining=readingSeconds;
      const update=()=>{reading.textContent=`语音暂不可用，留在此页阅读 ${remaining} 秒即可获得 2 分钟。`};
@@ -259,9 +277,9 @@ async function optional(d,s,conversationId,fromRecords){
      button.classList.toggle('is-playing',active);
    };
    const device=(remaining,afterOnlineFailure,retryOnline)=>
-     readAloud(remaining,button,status,finish,true,afterOnlineFailure,control,unavailable,retryOnline);
+     readAloud(remaining,button,voiceStatus,finish,true,afterOnlineFailure,control,unavailable,retryOnline);
    function startVoice(){
-     return request?playAnswerVoice(text,button,status,finish,true,request,
+     return request?playAnswerVoice(text,button,voiceStatus,finish,true,request,
        (remaining=text,retryOnline)=>device(remaining,true,retryOnline||retryVoice),
        {control,tryDeviceOnBlock:true}):device(text,false);
    }
@@ -283,6 +301,7 @@ async function optional(d,s,conversationId,fromRecords){
    return;
  }
  function showWaiting(message,question){
+   keyboard.reset();
    composer.hidden=true;
    composer.replaceChildren();
    status.textContent=message;
@@ -296,8 +315,6 @@ async function optional(d,s,conversationId,fromRecords){
  }
  async function openComposer(focus=false){
    if(d!==now())return open();
-   stopPlayback();
-   area.querySelectorAll('.qa-speaker').forEach(button=>button.disabled=true);
    followup.hidden=true;
    if(!ready){
      showWaiting('正在打开问答…');
@@ -316,7 +333,10 @@ async function optional(d,s,conversationId,fromRecords){
      }
    }
    compose();
-   if(focus)$('#qa-input').focus({preventScroll:true});
+   if(focus){
+     keyboard.prepare();
+     $('#qa-input').focus({preventScroll:true});
+   }
  }
  function compose(draft='',notice=''){
    area.querySelector('.qa-pending-turn')?.remove();
@@ -331,6 +351,7 @@ async function optional(d,s,conversationId,fromRecords){
    <button id="ask" class="primary" type="submit">${conversationId?'提交':'提交问题'}</button></form>`;
    const form=$('#composer'),input=$('#qa-input');
    input.value=draft;
+   $('#ask').onpointerdown=event=>{if(document.activeElement===input)event.preventDefault()};
    status.textContent=notice;
    if(conversationId)area.scrollTop=area.scrollHeight;
    form.onsubmit=event=>{
@@ -359,15 +380,25 @@ async function optional(d,s,conversationId,fromRecords){
      if(!area.isConnected)return;
      const reply=finalReply(raw);
      if(!reply?.answer)return compose(draft,'换个知识点问问吧。只讲方法，不代做题。');
-     const previous=savedTurns().at(-1);
+     const history=savedTurns();
+     const previous=history.at(-1);
      conversationId??=crypto.randomUUID();
      const entry=((book.optional??={})[d]??={})[s]??={};
      const turns=(entry.conversations??={})[conversationId]??={};
      const replyId=crypto.randomUUID();
      const askedAt=Math.max(Date.now(),(previous?.askedAt||0)+1);
-     turns[replyId]={question,...reply,replyId,askedAt};
+     const saved=turns[replyId]={question,...reply,replyId,askedAt};
      saveState();
-     showConversation(true,true);
+     const play=renderTurn(area.querySelector('.qa-pending-turn'),saved,history.length);
+     status.textContent='';
+     followup.hidden=d!==now();
+     scrollToLatest();
+     if(book.expedition?.readAnswers!==false){
+       voiceQueue.push(play);
+       playNext();
+     }else if(!voiceStatus.textContent){
+       voiceStatus.textContent=entry.claimed?'✓ 已领 2 分钟':'听完一条回答，即可获得 2 分钟。';
+     }
      $('#qa-title').focus({preventScroll:true});
      scrollTo(0,0);
    }catch{
@@ -377,6 +408,53 @@ async function optional(d,s,conversationId,fromRecords){
  await openComposer();
 }
 return {open,close};
+}
+
+function liftComposer(composer){
+ const viewport=window.visualViewport;
+ const keyboard=navigator.virtualKeyboard;
+ let lift=0,ownsOverlay=false;
+ function setLift(next){
+   if(lift===next)return;
+   lift=next;
+   composer.toggleAttribute('data-lifted',lift>0);
+   composer.style.setProperty('--qa-composer-lift',`${lift}px`);
+ }
+ function reset(){
+   setLift(0);
+   if(ownsOverlay){keyboard.overlaysContent=false;ownsOverlay=false}
+ }
+ function update(){
+   if(composer.hidden||!composer.isConnected)return;
+   if(!lift&&!composer.contains(document.activeElement))return;
+   const rect=composer.getBoundingClientRect();
+   const layoutHeight=document.documentElement.clientHeight;
+   const visibleBottom=viewport&&viewport.height*viewport.scale<layoutHeight-50?
+     viewport.offsetTop+viewport.height:layoutHeight;
+   const bounds=keyboard?.boundingRect;
+   const keyboardTop=bounds?.height&&bounds.right>rect.left&&bounds.left<rect.right?bounds.top:layoutHeight;
+   const overlap=rect.bottom+lift-Math.min(visibleBottom,keyboardTop);
+   setLift(overlap>0?Math.ceil(overlap+8):0);
+ }
+ function prepare(){
+   if(keyboard&&!keyboard.overlaysContent){keyboard.overlaysContent=true;ownsOverlay=true}
+ }
+ function focus(event){
+   if(event.target.id!=='qa-input')return;
+   prepare();
+   update();
+ }
+ composer.addEventListener('focusin',focus);
+ viewport?.addEventListener('resize',update);
+ viewport?.addEventListener('scroll',update);
+ keyboard?.addEventListener('geometrychange',update);
+ return {prepare,reset,dispose(){
+   reset();
+   composer.removeEventListener('focusin',focus);
+   viewport?.removeEventListener('resize',update);
+   viewport?.removeEventListener('scroll',update);
+   keyboard?.removeEventListener('geometrychange',update);
+ }};
 }
 
 // 在提交问题的点击事件中让浏览器开始加载语音列表。
