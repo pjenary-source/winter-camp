@@ -139,11 +139,12 @@ async function optional(d,s,conversationId,fromRecords){
      const label=completionLabel(reply);
      const paragraphs=highlightAnswer(reply.answer,reply.highlights).split(/\r?\n+/).filter(line=>line.trim());
      return `<div class="qa-turn">
-       <div class="qa-question"><small>我</small><p>${esc(reply.question||'提问')}</p></div>
+       <article class="qa-question" aria-label="我的问题"><p>${esc(reply.question||'提问')}</p></article>
        <article class="qa-reply" aria-label="AI 讲解">
-         <div class="qa-reply-head"><h2>AI 讲解</h2><span class="qa-stamp"${label?'':' hidden'}>${label}</span>
-           <button class="qa-speaker" type="button" aria-label="朗读回答" title="朗读回答">${speaker}</button></div>
-         <div class="qa-answer">${paragraphs.map(line=>`<p>${line}</p>`).join('')}</div>
+         <div class="qa-answer"><button class="qa-speaker" type="button" aria-label="朗读回答" title="朗读回答">${speaker}</button>
+           ${paragraphs.map(line=>`<p>${line}</p>`).join('')}
+         </div>
+         <span class="qa-stamp"${label?'':' hidden'}>${label}</span>
        </article>
      </div>`;
    }).join('');
