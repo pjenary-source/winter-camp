@@ -154,7 +154,14 @@ async function optional(d,s,conversationId,fromRecords){
  const area=$('#conversation'),status=$('#qa-status'),followup=$('#qa-followup'),reading=$('#qa-read-reward');
  const composer=$('#qa-composer'),controls=composer.firstElementChild;
  const voiceStatus=$('#qa-voice-status'),rewardStatus=$('#qa-reward-status');
- const keyboard=liftComposer(composer);
+ const keyboard=liftComposer(composer,area);
+ let previousScrollMax=0;
+ const transcriptSize=new ResizeObserver(()=>{
+   const max=area.scrollHeight-area.clientHeight;
+   if(area.scrollTop>=Math.min(previousScrollMax,max)-2)scrollToLatest();
+   previousScrollMax=max;
+ });
+ transcriptSize.observe(area);
  const voiceQueue=[];
  let ready=false;
  let activeSpeaker;
@@ -171,6 +178,7 @@ async function optional(d,s,conversationId,fromRecords){
    voiceQueue.length=0;
    stopPlayback();
    keyboard.dispose();
+   transcriptSize.disconnect();
  };
  followup.onclick=()=>void openComposer(true);
  game.backTo('问答',()=>open(fromRecords?d:null));
@@ -189,8 +197,8 @@ async function optional(d,s,conversationId,fromRecords){
    area.tabIndex=0;
  }
  function scrollToLatest(){
-   const last=area.lastElementChild;
-   if(last)area.scrollTop+=last.getBoundingClientRect().top-area.getBoundingClientRect().top;
+   area.scrollTop=area.scrollHeight;
+   previousScrollMax=area.scrollHeight-area.clientHeight;
  }
  function renderTurn(turn,reply,index){
    const label=completionLabel(reply);
@@ -217,7 +225,7 @@ async function optional(d,s,conversationId,fromRecords){
    button.onclick=play;
    return play;
  }
- function showConversation(auto=false,atLatest=false){
+ function showConversation(auto=false){
    enableTranscript();
    const actions=savedTurns().map((reply,index)=>{
      const turn=document.createElement('div');
@@ -226,7 +234,7 @@ async function optional(d,s,conversationId,fromRecords){
    });
    rewardStatus.textContent=subjectEntry()?.claimed?'✓ 已领 2 分钟':'听完一条回答，即可获得 2 分钟。';
    followup.hidden=d!==now();
-   if(atLatest)scrollToLatest();
+   scrollToLatest();
    if(auto&&book.expedition?.readAnswers!==false)actions.at(-1)?.();
  }
  function listen({question,answer:text,replyId},index,button,stamp){
@@ -242,6 +250,7 @@ async function optional(d,s,conversationId,fromRecords){
      reading.hidden=true;
    }
    function complete(byReading){
+     const atBottom=area.scrollHeight-area.clientHeight-area.scrollTop<=2;
      stopReading();
      if(voiceQueue.length)queueMicrotask(playNext);
      const reply=savedReply();
@@ -258,6 +267,7 @@ async function optional(d,s,conversationId,fromRecords){
      if(newStamp||rewarded)saveState();
      voiceStatus.textContent=byReading?'已读完':'已朗读完毕';
      if(!rewarded)rewardStatus.textContent='✓ 已领 2 分钟';
+     if(atBottom)scrollToLatest();
    }
    const finish=()=>complete(false);
    function unavailable(){
@@ -291,7 +301,7 @@ async function optional(d,s,conversationId,fromRecords){
  }
  if(conversationId!==null){
    const entry=subjectEntry();
-   if(savedTurns().length)showConversation(!fromRecords&&d===now()&&!entry.claimed,!fromRecords);
+   if(savedTurns().length)showConversation(!fromRecords&&d===now()&&!entry.claimed);
    else if(entry?.passed&&!entry.claimed){
      area.innerHTML='<button class="primary" type="button">领取原挑战奖励 · 2 分钟</button>';
      area.firstChild.onclick=()=>{
@@ -335,10 +345,7 @@ async function optional(d,s,conversationId,fromRecords){
      }
    }
    compose();
-   if(focus){
-     keyboard.prepare();
-     $('#qa-input').focus({preventScroll:true});
-   }
+   if(focus)$('#qa-input').focus({preventScroll:true});
  }
  function compose(draft='',notice=''){
    area.querySelector('.qa-pending-turn')?.remove();
@@ -355,7 +362,7 @@ async function optional(d,s,conversationId,fromRecords){
    input.value=draft;
    $('#ask').onpointerdown=event=>{if(document.activeElement===input)event.preventDefault()};
    status.textContent=notice;
-   if(conversationId)area.scrollTop=area.scrollHeight;
+   if(conversationId)scrollToLatest();
    form.onsubmit=event=>{
      event.preventDefault();
      if(form.isConnected)void submit(input.value);
@@ -411,62 +418,50 @@ async function optional(d,s,conversationId,fromRecords){
 return {open,close};
 }
 
-function liftComposer(composer){
+function liftComposer(composer,transcript){
  const viewport=window.visualViewport;
- const keyboard=navigator.virtualKeyboard;
- let lift=0,frame=0,ownsOverlay=false;
+ const card=composer.parentElement;
+ let lift=0,frame=0;
  function setLift(next){
    if(lift===next)return;
+   const atBottom=transcript.scrollHeight-transcript.clientHeight-transcript.scrollTop<=2;
    lift=next;
    composer.toggleAttribute('data-lifted',lift>0);
-   if(lift)composer.style.setProperty('--qa-composer-lift',`${lift}px`);
-   else composer.style.removeProperty('--qa-composer-lift');
+   if(lift)card.style.setProperty('--qa-composer-lift',`${lift}px`);
+   else card.style.removeProperty('--qa-composer-lift');
+   if(atBottom)transcript.scrollTop=transcript.scrollHeight;
  }
  function reset(){
    cancelAnimationFrame(frame);
    frame=0;
    setLift(0);
-   if(ownsOverlay){keyboard.overlaysContent=false;ownsOverlay=false}
  }
  function update(){
    frame=0;
-   if(composer.hidden||!composer.isConnected)return;
+   if(!viewport||composer.hidden||!composer.isConnected)return;
    if(!lift&&!composer.contains(document.activeElement))return;
-   // The slot stays in the card. Only its controls are translated.
+   // Browsers that resize the layout viewport already move the composer with the card.
    const rect=composer.getBoundingClientRect();
    const layoutHeight=document.documentElement.clientHeight;
-   const bounds=keyboard?.boundingRect;
-   const viewportShrank=viewport&&viewport.height*viewport.scale<layoutHeight-50;
-   const keyboardOverlaps=keyboard?.overlaysContent&&bounds?.height&&bounds.right>rect.left&&bounds.left<rect.right;
-   const visibleBottom=viewportShrank?viewport.offsetTop+viewport.height:keyboardOverlaps?bounds.top:layoutHeight;
-   const overlap=rect.bottom-visibleBottom;
+   const viewportShrank=viewport.height*viewport.scale<layoutHeight-50;
+   const overlap=viewportShrank?rect.bottom-viewport.offsetTop-viewport.height:0;
    setLift(overlap>0?Math.ceil(overlap+8):0);
  }
  function schedule(){
    if(!frame)frame=requestAnimationFrame(update);
  }
- function prepare(){
-   if(keyboard&&!keyboard.overlaysContent){keyboard.overlaysContent=true;ownsOverlay=true}
- }
- function focus(event){
-   if(event.target.id!=='qa-input')return;
-   prepare();
-   schedule();
- }
- composer.addEventListener('focusin',focus);
+ composer.addEventListener('focusin',schedule);
  composer.addEventListener('focusout',schedule);
  window.addEventListener('resize',schedule);
  viewport?.addEventListener('resize',schedule);
  viewport?.addEventListener('scroll',schedule);
- keyboard?.addEventListener('geometrychange',schedule);
- return {prepare,reset,dispose(){
+ return {reset,dispose(){
    reset();
-   composer.removeEventListener('focusin',focus);
+   composer.removeEventListener('focusin',schedule);
    composer.removeEventListener('focusout',schedule);
    window.removeEventListener('resize',schedule);
    viewport?.removeEventListener('resize',schedule);
    viewport?.removeEventListener('scroll',schedule);
-   keyboard?.removeEventListener('geometrychange',schedule);
  }};
 }
 

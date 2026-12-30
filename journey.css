@@ -308,6 +308,8 @@ body:has(.qa-sheet) #explore{pointer-events:auto}
 @keyframes qa-dot{from{opacity:.42;transform:translateY(0)}to{opacity:1;transform:translateY(-5px)}}
 @media(prefers-reduced-motion:reduce){.qa-wait i{animation:none}}
 .qa-transcript{padding:2px 6px 2px 2px}
+.qa-transcript:has(~#qa-composer[data-lifted]){clip-path:inset(0 0 var(--qa-composer-lift) 0)}
+.qa-transcript:has(~#qa-composer[data-lifted])::after{content:"";display:block;height:var(--qa-composer-lift)}
 .qa-turn{display:flex;flex-direction:column;gap:10px;overflow-wrap:anywhere;user-select:text}
 .qa-turn+.qa-turn{margin-top:18px}
 .qa-question{
@@ -350,7 +352,7 @@ body:has(.qa-sheet) #explore{pointer-events:auto}
 @media(orientation:landscape){
  .qa-sheet :is(#ask,#setup-api,#qa-followup,#conversation>button){max-width:280px;margin-inline:auto}
 }
-@media(max-height:480px){
+@media(max-height:480px) and (min-width:480px){
  body:has(.qa-transcript) #page-header>div{padding-top:max(5px,env(safe-area-inset-top))}
  .qa-sheet:has(.qa-transcript){margin-top:4px}
  .qa-sheet:has(.qa-transcript) .qa-sheet-head{margin-bottom:4px}
