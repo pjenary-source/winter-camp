@@ -299,7 +299,7 @@ async function optional(d,s,conversationId,fromRecords){
  function compose(draft='',notice=''){
    area.innerHTML=`<form id="composer"><label for="qa-input">${conversationId?'你还想弄明白哪一步？':'你对哪个知识点还有疑问？'}</label>
    <textarea id="qa-input" maxlength="180" rows="3" aria-describedby="qa-input-help qa-status" placeholder="${conversationId?'比如，能再举个例子吗？':'比如，'+examples[s]}"></textarea>
-   <small id="qa-input-help">请勿输入原题、姓名或联系方式。</small>
+   <small id="qa-input-help">AI 会参考当天本科已提交的练习。请勿填写个人信息。</small>
    <button id="ask" class="primary" type="submit">提交问题</button></form>`;
    const form=$('#composer'),input=$('#qa-input');
    input.value=draft;
@@ -320,12 +320,13 @@ async function optional(d,s,conversationId,fromRecords){
    if(book.expedition?.readAnswers!==false)prepareVoice();
    showWaiting('正在检查问题…');
    try{
-     const {guard,messages,finalReply}=await import('./questions.js');
+     const {answeredExercises,guard,messages,finalReply}=await import('./questions.js');
      if(!area.isConnected)return;
-     const notice=guard(question);
+     const exercises=answeredExercises(book,d,s);
+     const notice=guard(question,exercises);
      if(notice)return compose(draft,notice);
      status.textContent='AI 正在整理讲解…';
-     const raw=await requestText(messages(book,d,s,question,savedTurns()));
+     const raw=await requestText(messages(book,d,s,question,savedTurns(),exercises));
      if(!area.isConnected)return;
      const reply=finalReply(raw);
      if(!reply?.answer)return compose(draft,'换个知识点问问吧。只讲方法，不代做题。');
