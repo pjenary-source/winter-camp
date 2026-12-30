@@ -38,7 +38,7 @@ function speakingParts(text){
  return parts;
 }
 
-export function playAnswerVoice(text,button,status,finish,auto,request,fallback){
+export function playAnswerVoice(text,button,status,finish,auto,request,fallback,{control=(label,active)=>{button.textContent=active?label:'▶ '+label},tryDeviceOnBlock=false}={}){
  const parts=speakingParts(text);
  const audio=new Audio();
  const urls=[];
@@ -58,7 +58,7 @@ export function playAnswerVoice(text,button,status,finish,auto,request,fallback)
    clearTimeout(timer);
    active?.abort();active=null;pending=null;
    audio.pause();
-   button.textContent=index||audio.currentTime>0?'▶ 继续朗读':'▶ 朗读回答';
+   control(index||audio.currentTime>0?'继续朗读':'朗读回答',false);
    if(message)status.textContent=message;
  }
  function release(){
@@ -68,10 +68,16 @@ export function playAnswerVoice(text,button,status,finish,auto,request,fallback)
    audio.removeAttribute('src');audio.load();
    urls.forEach(url=>URL.revokeObjectURL(url));urls.length=0;
  }
- function failed(){
+ function retryOnline(){
+   disposeFallback?.();disposeFallback=null;
+   button.onclick=play;
+   play();
+ }
+ function failed(blocked=false){
    if(!active)return;
-   release();
-   if(button.isConnected&&!document.hidden)disposeFallback=fallback(parts.slice(index).join(''));
+   if(blocked)stop();
+   else release();
+   if(button.isConnected&&!document.hidden)disposeFallback=fallback(parts.slice(index).join(''),blocked?retryOnline:undefined);
  }
  function waitForPlayback(){
    if(!active)return;
@@ -85,7 +91,7 @@ export function playAnswerVoice(text,button,status,finish,auto,request,fallback)
    if(index+1<parts.length)void prepare(index+1,active);
  };
  audio.onwaiting=waitForPlayback;
- audio.onerror=failed;
+ audio.onerror=()=>failed();
  audio.onended=()=>{
    if(!active||!started||!audio.ended||!button.isConnected||document.hidden)return;
    audio.currentTime=0;
@@ -107,7 +113,8 @@ export function playAnswerVoice(text,button,status,finish,auto,request,fallback)
      await audio.play();
    }catch(error){
      if(active!==speech)return;
-     if(error.name==='NotAllowedError')stop('语音已准备好，点上方按钮播放。');
+     if(error.name==='NotAllowedError'&&tryDeviceOnBlock)failed(true);
+     else if(error.name==='NotAllowedError')stop('语音已准备好，点上方按钮播放。');
      else failed();
    }
  }
@@ -115,7 +122,7 @@ export function playAnswerVoice(text,button,status,finish,auto,request,fallback)
    if(active)return stop('已停止，点上方按钮继续。');
    if(document.hidden||!button.isConnected)return;
    active=new AbortController();
-   button.textContent='停止朗读';
+   control('停止朗读',true);
    void playPart(active);
  }
  const hide=()=>{if(active)stop('朗读已暂停，点上方按钮继续。')};
@@ -124,5 +131,5 @@ export function playAnswerVoice(text,button,status,finish,auto,request,fallback)
  window.addEventListener('pagehide',hide);
  button.onclick=play;
  if(auto)void play();
- return ()=>{if(disposeFallback)disposeFallback();else release()};
+ return ()=>{disposeFallback?.();release()};
 }
