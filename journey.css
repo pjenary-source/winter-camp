@@ -272,10 +272,13 @@ body:has(.qa-sheet) #page-header{position:sticky;top:0;z-index:8;pointer-events:
 body:has(.qa-sheet) #explore{pointer-events:auto}
 .qa-sheet:has(.qa-transcript),.qa-sheet:has(.qa-transcript) .paper{display:flex;flex-direction:column;min-height:0}
 .qa-sheet:has(.qa-transcript),.qa-sheet:has(.qa-transcript) .paper,.qa-transcript{flex:1}
-.qa-sheet:has(.qa-transcript) :is(.qa-sheet-head,#qa-status,#qa-voice-status,#qa-followup,#qa-read-reward,#qa-composer){flex:none}
+.qa-sheet:has(.qa-transcript) :is(.qa-sheet-head,#qa-status,#qa-reward-status,#qa-followup,#qa-read-reward,#qa-composer){flex:none}
 .qa-sheet{width:min(100%,610px);margin:8px auto 0}
 .qa-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 4px 9px}
+.qa-heading{display:flex;align-items:center;gap:8px;min-width:0}
 .qa-sheet-head h1{margin:0;font-size:clamp(21px,5vw,28px);font-weight:900;color:#fff;text-shadow:0 2px 3px #0d4278,0 1px 5px #0d4278}
+.qa-heading h1{flex:none;white-space:nowrap}
+#qa-voice-status{font-size:12px;font-weight:700;line-height:1.25;color:#eef8ff;text-shadow:0 1px 3px #0d4278;overflow-wrap:anywhere}
 .qa-sheet-head small{padding:2px 9px;border-radius:20px;background:#f4fbff;color:#124474;white-space:nowrap}
 .qa-sheet .paper{padding:clamp(16px,4vw,26px);box-shadow:0 4px #82b6d8}
 .qa-sheet label{font-weight:700}
@@ -283,18 +286,19 @@ body:has(.qa-sheet) #explore{pointer-events:auto}
 .qa-sheet :is(#ask,#setup-api),#conversation>button,#qa-followup:not([hidden]){display:block;width:100%;min-height:46px}
 .qa-sheet :is(#ask,#setup-api){margin-top:14px}
 #qa-composer{margin:0}
-.qa-sheet:has(.qa-transcript) #qa-composer{margin-top:10px;padding-top:9px;border-top:1px solid #d5e6f3}
+.qa-sheet:has(.qa-transcript) #qa-composer{margin-top:10px}
+.qa-sheet:has(.qa-transcript) .qa-composer-controls{padding-top:9px;border-top:1px solid #d5e6f3}
 .qa-sheet:has(.qa-transcript) #composer{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
 .qa-sheet:has(.qa-transcript) #qa-input{min-height:46px;margin:0;padding:7px 10px;line-height:1.35;resize:none}
 .qa-sheet:has(.qa-transcript) #ask{width:auto;margin:0;padding-inline:14px}
-#qa-composer[data-lifted]{position:relative;z-index:9;translate:0 calc(-1 * var(--qa-composer-lift))}
-#qa-composer[data-lifted]::before{
+#qa-composer[data-lifted] .qa-composer-controls{position:relative;z-index:9;translate:0 calc(-1 * var(--qa-composer-lift))}
+#qa-composer[data-lifted] .qa-composer-controls::before{
  content:"";position:absolute;inset:-7px -8px -5px;z-index:-1;border-radius:16px;
  background:#fff;box-shadow:0 -2px 12px #10375935
 }
-.qa-sheet :is(#qa-status,#qa-voice-status){color:#365875;font-size:14px;margin-top:10px}
-.qa-sheet :is(#qa-status,#qa-voice-status,#conversation):empty,.qa-sheet:has(#qa-status:not(:empty),#qa-composer:not([hidden])) #qa-voice-status{display:none}
-.qa-sheet #conversation:empty~:is(#qa-status,#qa-voice-status){margin:0}
+.qa-sheet :is(#qa-status,#qa-reward-status){color:#365875;font-size:14px;margin-top:10px}
+.qa-sheet :is(#qa-status,#qa-reward-status,#qa-voice-status,#conversation):empty,.qa-sheet:has(#qa-status:not(:empty),#qa-composer:not([hidden])) #qa-reward-status{display:none}
+.qa-sheet #conversation:empty~:is(#qa-status,#qa-reward-status){margin:0}
 .qa-sheet:has(#conversation>.qa-wait) #qa-status{text-align:center;margin:8px 0 14px}
 .qa-wait{display:flex;justify-content:center;gap:6px;padding-top:18px}
 .qa-pending-turn .qa-wait{align-self:flex-start;padding:14px 17px;border:1px solid #d5e6f3;border-radius:16px 16px 16px 4px;background:#f7fbff}
@@ -351,13 +355,14 @@ body:has(.qa-sheet) #explore{pointer-events:auto}
  .qa-sheet:has(.qa-transcript){margin-top:4px}
  .qa-sheet:has(.qa-transcript) .qa-sheet-head{margin-bottom:4px}
  .qa-sheet:has(.qa-transcript) .paper{padding:10px 12px}
- .qa-sheet:has(.qa-transcript) :is(#qa-status,#qa-voice-status){margin-top:4px;font-size:12px;line-height:1.3}
- .qa-sheet:has(.qa-transcript) #qa-composer{margin-top:5px;padding-top:5px}
+ .qa-sheet:has(.qa-transcript) :is(#qa-status,#qa-reward-status){margin-top:4px;font-size:12px;line-height:1.3}
+ .qa-sheet:has(.qa-transcript) #qa-composer{margin-top:5px}
+ .qa-sheet:has(.qa-transcript) .qa-composer-controls{padding-top:5px}
  .qa-sheet .paper #qa-followup{margin-top:6px}
  #qa-read-reward{margin-top:5px;padding:4px 8px}
 }
 @media(max-height:360px){
- .qa-sheet:has(#qa-read-reward:not([hidden])) #qa-voice-status{display:none}
+ .qa-sheet:has(#qa-read-reward:not([hidden])) #qa-reward-status{display:none}
 }
 
 #debug-form label,.simulation label{display:block;width:100%;margin:12px 0;box-sizing:border-box}

@@ -147,12 +147,13 @@ async function optional(d,s,conversationId,fromRecords){
  close();
  game.quiet(d);
  root.innerHTML=`<section class="qa-sheet t${s}" aria-labelledby="qa-title">
- <div class="qa-sheet-head"><h1 id="qa-title" tabindex="-1">${names[s]}问答</h1><small>第 ${d+1} 天</small></div>
- <div class="paper"><div id="conversation"></div><p id="qa-status" role="status"></p><p id="qa-voice-status" role="status"></p><p id="qa-read-reward" hidden></p><div id="qa-composer" hidden></div><button id="qa-followup" class="primary" type="button" hidden>继续追问 <span aria-hidden="true">→</span></button></div>
+ <div class="qa-sheet-head"><div class="qa-heading"><h1 id="qa-title" tabindex="-1">${names[s]}问答</h1><p id="qa-voice-status" role="status"></p></div><small>第 ${d+1} 天</small></div>
+ <div class="paper"><div id="conversation"></div><p id="qa-status" role="status"></p><p id="qa-reward-status" role="status"></p><p id="qa-read-reward" hidden></p><div id="qa-composer" hidden><div class="qa-composer-controls"></div></div><button id="qa-followup" class="primary" type="button" hidden>继续追问 <span aria-hidden="true">→</span></button></div>
  </section>`;
  scrollTo(0,0);
  const area=$('#conversation'),status=$('#qa-status'),followup=$('#qa-followup'),reading=$('#qa-read-reward');
- const composer=$('#qa-composer'),voiceStatus=$('#qa-voice-status');
+ const composer=$('#qa-composer'),controls=composer.firstElementChild;
+ const voiceStatus=$('#qa-voice-status'),rewardStatus=$('#qa-reward-status');
  const keyboard=liftComposer(composer);
  const voiceQueue=[];
  let ready=false;
@@ -178,7 +179,7 @@ async function optional(d,s,conversationId,fromRecords){
    if(!area.isConnected||!entry||entry.claimed)return false;
    entry.claimed=todayStr();
    if(conversationId)entry.claimedConversation=conversationId;
-   voiceStatus.textContent=byReading?'★ 阅读完成，已获得 2 分钟游戏时间！':'★ 已获得 2 分钟游戏时间！';
+   rewardStatus.textContent=byReading?'★ 阅读完成，已获得 2 分钟游戏时间！':'★ 已获得 2 分钟游戏时间！';
    return true;
  }
  function enableTranscript(){
@@ -223,7 +224,7 @@ async function optional(d,s,conversationId,fromRecords){
      area.append(turn);
      return renderTurn(turn,reply,index);
    });
-   voiceStatus.textContent=subjectEntry()?.claimed?'✓ 已领 2 分钟':'听完一条回答，即可获得 2 分钟。';
+   rewardStatus.textContent=subjectEntry()?.claimed?'✓ 已领 2 分钟':'听完一条回答，即可获得 2 分钟。';
    followup.hidden=d!==now();
    if(atLatest)scrollToLatest();
    if(auto&&book.expedition?.readAnswers!==false)actions.at(-1)?.();
@@ -255,7 +256,8 @@ async function optional(d,s,conversationId,fromRecords){
      }
      const rewarded=collect(byReading);
      if(newStamp||rewarded)saveState();
-     if(!rewarded)voiceStatus.textContent='已朗读完毕 · 已领 2 分钟。';
+     voiceStatus.textContent=byReading?'已读完':'已朗读完毕';
+     if(!rewarded)rewardStatus.textContent='✓ 已领 2 分钟';
    }
    const finish=()=>complete(false);
    function unavailable(){
@@ -303,7 +305,7 @@ async function optional(d,s,conversationId,fromRecords){
  function showWaiting(message,question){
    keyboard.reset();
    composer.hidden=true;
-   composer.replaceChildren();
+   controls.replaceChildren();
    status.textContent=message;
    if(question){
      enableTranscript();
@@ -327,7 +329,7 @@ async function optional(d,s,conversationId,fromRecords){
        status.textContent='';
        if(conversationId===null)area.replaceChildren();
        composer.hidden=false;
-       composer.innerHTML='<p>请家长先配置 AI，就能提问啦。</p><button id="setup-api" class="primary" type="button">去 AI 设置</button>';
+       controls.innerHTML='<p>请家长先配置 AI，就能提问啦。</p><button id="setup-api" class="primary" type="button">去 AI 设置</button>';
        $('#setup-api').onclick=()=>game.aiSettings(()=>{if(area.isConnected)void openComposer(focus)});
        return;
      }
@@ -346,7 +348,7 @@ async function optional(d,s,conversationId,fromRecords){
    }
    composer.hidden=false;
    const label=conversationId?'你还想弄明白哪一步？':'你对哪个知识点还有疑问？';
-   composer.innerHTML=`<form id="composer"><label for="qa-input"${conversationId?' hidden':''}>${label}</label>
+   controls.innerHTML=`<form id="composer"><label for="qa-input"${conversationId?' hidden':''}>${label}</label>
    <textarea id="qa-input" aria-label="${label}" maxlength="180" rows="${conversationId?2:3}" aria-describedby="qa-status" placeholder="${conversationId?'输入追问…':'比如，'+examples[s]}"></textarea>
    <button id="ask" class="primary" type="submit">${conversationId?'提交':'提交问题'}</button></form>`;
    const form=$('#composer'),input=$('#qa-input');
@@ -393,11 +395,10 @@ async function optional(d,s,conversationId,fromRecords){
      status.textContent='';
      followup.hidden=d!==now();
      scrollToLatest();
+     if(!rewardStatus.textContent)rewardStatus.textContent=entry.claimed?'✓ 已领 2 分钟':'听完一条回答，即可获得 2 分钟。';
      if(book.expedition?.readAnswers!==false){
        voiceQueue.push(play);
        playNext();
-     }else if(!voiceStatus.textContent){
-       voiceStatus.textContent=entry.claimed?'✓ 已领 2 分钟':'听完一条回答，即可获得 2 分钟。';
      }
      $('#qa-title').focus({preventScroll:true});
      scrollTo(0,0);
@@ -413,28 +414,36 @@ return {open,close};
 function liftComposer(composer){
  const viewport=window.visualViewport;
  const keyboard=navigator.virtualKeyboard;
- let lift=0,ownsOverlay=false;
+ let lift=0,frame=0,ownsOverlay=false;
  function setLift(next){
    if(lift===next)return;
    lift=next;
    composer.toggleAttribute('data-lifted',lift>0);
-   composer.style.setProperty('--qa-composer-lift',`${lift}px`);
+   if(lift)composer.style.setProperty('--qa-composer-lift',`${lift}px`);
+   else composer.style.removeProperty('--qa-composer-lift');
  }
  function reset(){
+   cancelAnimationFrame(frame);
+   frame=0;
    setLift(0);
    if(ownsOverlay){keyboard.overlaysContent=false;ownsOverlay=false}
  }
  function update(){
+   frame=0;
    if(composer.hidden||!composer.isConnected)return;
    if(!lift&&!composer.contains(document.activeElement))return;
+   // The slot stays in the card. Only its controls are translated.
    const rect=composer.getBoundingClientRect();
    const layoutHeight=document.documentElement.clientHeight;
-   const visibleBottom=viewport&&viewport.height*viewport.scale<layoutHeight-50?
-     viewport.offsetTop+viewport.height:layoutHeight;
    const bounds=keyboard?.boundingRect;
-   const keyboardTop=bounds?.height&&bounds.right>rect.left&&bounds.left<rect.right?bounds.top:layoutHeight;
-   const overlap=rect.bottom+lift-Math.min(visibleBottom,keyboardTop);
+   const viewportShrank=viewport&&viewport.height*viewport.scale<layoutHeight-50;
+   const keyboardOverlaps=keyboard?.overlaysContent&&bounds?.height&&bounds.right>rect.left&&bounds.left<rect.right;
+   const visibleBottom=viewportShrank?viewport.offsetTop+viewport.height:keyboardOverlaps?bounds.top:layoutHeight;
+   const overlap=rect.bottom-visibleBottom;
    setLift(overlap>0?Math.ceil(overlap+8):0);
+ }
+ function schedule(){
+   if(!frame)frame=requestAnimationFrame(update);
  }
  function prepare(){
    if(keyboard&&!keyboard.overlaysContent){keyboard.overlaysContent=true;ownsOverlay=true}
@@ -442,18 +451,22 @@ function liftComposer(composer){
  function focus(event){
    if(event.target.id!=='qa-input')return;
    prepare();
-   update();
+   schedule();
  }
  composer.addEventListener('focusin',focus);
- viewport?.addEventListener('resize',update);
- viewport?.addEventListener('scroll',update);
- keyboard?.addEventListener('geometrychange',update);
+ composer.addEventListener('focusout',schedule);
+ window.addEventListener('resize',schedule);
+ viewport?.addEventListener('resize',schedule);
+ viewport?.addEventListener('scroll',schedule);
+ keyboard?.addEventListener('geometrychange',schedule);
  return {prepare,reset,dispose(){
    reset();
    composer.removeEventListener('focusin',focus);
-   viewport?.removeEventListener('resize',update);
-   viewport?.removeEventListener('scroll',update);
-   keyboard?.removeEventListener('geometrychange',update);
+   composer.removeEventListener('focusout',schedule);
+   window.removeEventListener('resize',schedule);
+   viewport?.removeEventListener('resize',schedule);
+   viewport?.removeEventListener('scroll',schedule);
+   keyboard?.removeEventListener('geometrychange',schedule);
  }};
 }
 
