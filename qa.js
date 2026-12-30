@@ -63,7 +63,7 @@ async function optional(d,s){
    const autoplay=auto&&book.expedition?.readAnswers!==false;
    const request=requestOnlineVoice();
    dispose=request?playAnswerVoice(text,button,status,collect,autoplay,request,
-     ()=>readAloud(text,button,status,collect,true,true)):readAloud(text,button,status,collect,autoplay);
+     (remaining=text)=>readAloud(remaining,button,status,collect,true,true)):readAloud(text,button,status,collect,autoplay);
    if(auto)button.scrollIntoView({block:'nearest'});
  }
  if(entry.answer)listen(d===now()&&!entry.claimed);
