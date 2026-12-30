@@ -216,6 +216,11 @@ body:has(.extra-page) #land::after{
 .qa-record-list button{display:grid;min-width:0;gap:2px;padding:9px 12px;border:1px solid #d5e8f9;border-radius:12px;background:#fff;text-align:left;color:#123d68}
 .qa-record-list button b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-height:480px){.qa-map{padding-top:12dvh;min-height:135px}}
+@media(max-height:480px) and (orientation:landscape){
+ .qa-map{padding-block:6px;min-height:min-content}
+ .qa-marker img{width:clamp(46px,13dvh,62px)}
+ .qa-marker b{padding-block:0;font-size:16px}
+}
 
 body:has(.qa-sheet) #page-header{position:sticky;top:0;z-index:8;pointer-events:none}
 body:has(.qa-sheet) #explore{pointer-events:auto}
@@ -264,6 +269,9 @@ body:has(.qa-sheet) #explore{pointer-events:auto}
 .qa-answer mark{padding-inline:.11em;border-radius:.2em;background:#ffe6e8;color:#a21d38;font-weight:800;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 #qa-read-reward{margin-top:12px;padding:7px 10px;border-radius:10px;background:#fff3db;color:#783d0e;font-size:14px}
 .qa-sheet .paper #qa-followup{margin-top:14px}
+@media(orientation:landscape){
+ .qa-sheet :is(#ask,#setup-api,#qa-followup,#conversation>button){max-width:280px;margin-inline:auto}
+}
 @media(max-height:480px){
  body:has(.qa-reply) #page-header>div{padding-top:max(5px,env(safe-area-inset-top))}
  .qa-sheet:has(.qa-reply){margin-top:4px}
