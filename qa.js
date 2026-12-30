@@ -14,9 +14,23 @@ const art=name=>`<img alt="" src="${icon(name)}" draggable="false">`;
 const speaker=`<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 18h8L24 9v30l-10-9H6zM31 15q8 9 0 18m6-24q14 15 0 30"/></svg>`;
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const $=selector=>document.querySelector(selector);
-const pendingReward=entry=>Boolean((entry?.answer||entry?.passed)&&!entry.claimed);
-const rewardMark=entry=>entry?.claimed?'<span class="qa-stamp">已领取</span>':
- pendingReward(entry)?'<span class="qa-pending">待领 2 分钟</span>':'';
+const legacyConversation='legacy';
+const pendingReward=entry=>Boolean(entry&&!entry.claimed&&(entry.answer||entry.passed||Object.keys(entry.conversations||{}).length));
+const rewardMark=(claimed,pending)=>claimed?'<span class="qa-stamp">已领取</span>':
+ pending?'<span class="qa-pending">待领 2 分钟</span>':'';
+
+function conversationTurns(entry,id){
+ const saved=Object.values(entry?.conversations?.[id]||{}).sort((a,b)=>a.askedAt-b.askedAt);
+ // Older saves only kept a rolling history for each subject and day.
+ return id===legacyConversation&&entry?.answer?[...(entry.recent||[]),entry,...saved]:saved;
+}
+
+function conversations(entry){
+ const ids=new Set(Object.keys(entry?.conversations||{}));
+ if(entry?.answer)ids.add(legacyConversation);
+ return [...ids].map(id=>({id,turns:conversationTurns(entry,id)}))
+   .sort((a,b)=>(b.turns.at(-1)?.askedAt||0)-(a.turns.at(-1)?.askedAt||0));
+}
 
 function completionLabel(reply){
  if(!reply.replyId||reply.completion?.replyId!==reply.replyId)return '';
@@ -53,16 +67,16 @@ function open(showRecords=false){
    const d=day-i;
    return names.flatMap((name,s)=>{
      const entry=book.optional?.[d]?.[s];
-     if(!entry?.answer&&(!entry?.passed||entry.claimed))return [];
-     return [{
-       d,s,name,label:entry.question||(entry.answer?'讲解':'原挑战奖励'),
-       pending:pendingReward(entry),mark:rewardMark(entry)
-     },...(entry.recent||[]).map((reply,turn)=>{
-       const label=completionLabel(reply);
-       return {d,s,name,label:reply.question,turn,mark:label?`<span class="qa-stamp">${label}</span>`:''};
-     }).reverse()];
+     const history=conversations(entry);
+     if(!history.length&&entry?.passed&&!entry.claimed)history.push({id:'',turns:[]});
+     return history.map(({id,turns},index)=>{
+       const pending=!entry.claimed&&index===0;
+       const claimed=entry.claimed&&(entry.claimedConversation??legacyConversation)===id;
+       return {d,s,name,id,count:turns.length,label:turns[0]?.question||(turns.length?'AI 讲解':'原挑战奖励'),
+         updated:turns.at(-1)?.askedAt||0,pending,mark:rewardMark(claimed,pending)};
+     });
    });
- }).flat().sort((a,b)=>Number(Boolean(b.pending))-Number(Boolean(a.pending)));
+ }).flat().sort((a,b)=>Number(b.pending)-Number(a.pending)||b.d-a.d||b.updated-a.updated);
  const pending=records.filter(record=>record.pending).length;
  game.quiet(day);
  root.innerHTML=`<section class="extra-page" aria-labelledby="qa-home-title">
@@ -70,12 +84,12 @@ function open(showRecords=false){
  <p>每科每天首次完成问答可得 2 分钟</p>
  <div class="qa-map">${names.map((name,s)=>{
    const v=book.optional?.[day]?.[s];
-   return `<button class="qa-marker t${s}" type="button" data-extra="${day}-${s}"${pendingReward(v)?' data-pending':''}>${art(icons[s])}<b>${name}</b>${rewardMark(v)}</button>`;
+   return `<button class="qa-marker t${s}" type="button" data-extra="${day}-${s}"${pendingReward(v)?' data-pending':''}>${art(icons[s])}<b>${name}</b>${rewardMark(v?.claimed,pendingReward(v))}</button>`;
  }).join('')}</div>
  ${records.length?`<button id="qa-open-records" type="button">问答记录${pending?` <span class="qa-pending">${pending} 条待领</span>`:''}</button>
  <dialog class="qa-records" aria-labelledby="qa-records-title">
    <div class="qa-records-head"><h2 id="qa-records-title">问答记录</h2><button id="qa-close-records" type="button" aria-label="关闭问答记录">×</button></div>
-   <div class="qa-record-list">${records.map(({d,s,name,label,mark,turn})=>`<button type="button" data-extra="${d}-${s}" data-record data-turn="${turn??''}"><small>第 ${d+1} 天 · ${name}</small><b>${esc(label)}</b>${mark}</button>`).join('')}</div>
+   <div class="qa-record-list">${records.map(({d,s,name,id,label,mark,count})=>`<button type="button" data-extra="${d}-${s}" data-record="${esc(id)}"><small>第 ${d+1} 天 · ${name}${count>1?` · ${count} 轮`:''}</small><b>${esc(label)}</b>${mark}</button>`).join('')}</div>
  </dialog>`:''}
  </section>`;
  scrollTo(0,0);
@@ -87,48 +101,79 @@ function open(showRecords=false){
  }
  root.querySelectorAll('[data-extra]').forEach(button=>button.onclick=()=>{
    const [d,s]=button.dataset.extra.split('-').map(Number);
-   const turn=button.dataset.turn;
-   const record=button.hasAttribute('data-record');
-   void optional(d,s,record||button.hasAttribute('data-pending'),turn?Number(turn):null,record);
+   const record=button.dataset.record;
+   const id=record??(button.hasAttribute('data-pending')?conversations(book.optional?.[d]?.[s])[0]?.id??'':null);
+   void optional(d,s,id,record!==undefined);
  });
  game.tabs('free');
 }
-async function optional(d,s,review,turn,fromRecords){
- const entry=((book.optional??={})[d]??={})[s]??={};
+async function optional(d,s,conversationId,fromRecords){
+ const subjectEntry=()=>book.optional?.[d]?.[s];
+ const savedTurns=()=>conversationTurns(subjectEntry(),conversationId);
  close();
  game.quiet(d);
  root.innerHTML=`<section class="qa-sheet t${s}" aria-labelledby="qa-title">
  <div class="qa-sheet-head"><h1 id="qa-title" tabindex="-1">${names[s]}问答</h1><small>第 ${d+1} 天</small></div>
- <div class="paper"><div id="conversation"></div><p id="qa-status" role="status"></p><button id="qa-followup" class="primary" type="button" hidden>继续追问 <span aria-hidden="true">→</span></button></div>
+ <div class="paper"><div id="conversation"></div><p id="qa-status" role="status"></p><p id="qa-read-reward" hidden></p><button id="qa-followup" class="primary" type="button" hidden>继续追问 <span aria-hidden="true">→</span></button></div>
  </section>`;
  scrollTo(0,0);
- const area=$('#conversation'),status=$('#qa-status'),followup=$('#qa-followup');
+ const area=$('#conversation'),status=$('#qa-status'),followup=$('#qa-followup'),reading=$('#qa-read-reward');
  let ready=false;
  followup.onclick=()=>void openComposer(true);
  game.backTo('问答',()=>open(fromRecords));
- const current=()=>area.isConnected&&book.optional?.[d]?.[s]===entry;
  function collect(byReading=false){
-   if(!current()||entry.claimed)return false;
+   const entry=subjectEntry();
+   if(!area.isConnected||!entry||entry.claimed)return false;
    entry.claimed=todayStr();
+   if(conversationId)entry.claimedConversation=conversationId;
    status.textContent=byReading?'★ 阅读完成，已获得 2 分钟游戏时间！':'★ 已获得 2 分钟游戏时间！';
    return true;
  }
- function listen(reply,auto=false){
-   const latest=reply===entry;
-   const {question,answer:text,replyId}=reply;
-   const label=completionLabel(reply);
-   const paragraphs=highlightAnswer(text,reply.highlights).split(/\r?\n+/).filter(line=>line.trim());
-   area.innerHTML=`<article class="qa-reply">
-     <div class="qa-reply-head"><div><small>你的问题</small><h2 title="${esc(question)}">${esc(question)}</h2></div>
-       <button id="play-reply" class="qa-speaker" type="button" aria-label="朗读回答" title="朗读回答">${speaker}</button></div>
-     <div class="qa-explanation"><div class="qa-explanation-head"><h3 id="qa-explanation-title">AI 讲解</h3><span class="qa-stamp" id="qa-reply-stamp"${label?'':' hidden'}>${label}</span></div>
-       <div class="qa-answer" role="region" aria-labelledby="qa-explanation-title" tabindex="0">${paragraphs.map(line=>`<p>${line}</p>`).join('')}</div></div>
-     <p id="qa-read-reward" hidden></p>
-   </article>`;
-   status.textContent=latest?(entry.claimed?'✓ 已领 2 分钟':'完整听完，自动获得 2 分钟。'):'';
-   followup.hidden=!latest||d!==now();
-   const button=$('#play-reply');
-   const reading=$('#qa-read-reward'),stamp=$('#qa-reply-stamp');
+ function showConversation(auto=false,atLatest=false){
+   const turns=savedTurns();
+   area.classList.add('qa-transcript');
+   area.setAttribute('role','region');
+   area.setAttribute('aria-label','问答对话');
+   area.tabIndex=0;
+   area.innerHTML=turns.map(reply=>{
+     const label=completionLabel(reply);
+     const paragraphs=highlightAnswer(reply.answer,reply.highlights).split(/\r?\n+/).filter(line=>line.trim());
+     return `<div class="qa-turn">
+       <div class="qa-question"><small>我</small><p>${esc(reply.question||'提问')}</p></div>
+       <article class="qa-reply" aria-label="AI 讲解">
+         <div class="qa-reply-head"><h2>AI 讲解</h2><span class="qa-stamp"${label?'':' hidden'}>${label}</span>
+           <button class="qa-speaker" type="button" aria-label="朗读回答" title="朗读回答">${speaker}</button></div>
+         <div class="qa-answer">${paragraphs.map(line=>`<p>${line}</p>`).join('')}</div>
+       </article>
+     </div>`;
+   }).join('');
+   status.textContent=subjectEntry()?.claimed?'✓ 已领 2 分钟':'听完一条回答，即可获得 2 分钟。';
+   followup.hidden=d!==now();
+   let stopVoice=()=>{};
+   const actions=[...area.querySelectorAll('.qa-reply')].map((bubble,index)=>{
+     const button=bubble.querySelector('.qa-speaker');
+     const play=()=>{
+       stopVoice();
+       const stop=listen(turns[index],index,button,bubble.querySelector('.qa-stamp'));
+       stopVoice=()=>{stop();button.onclick=play};
+     };
+     button.onclick=play;
+     return play;
+   });
+   dispose=()=>stopVoice();
+   if(atLatest&&turns.length>1){
+     const last=area.lastElementChild;
+     area.scrollTop=last.getBoundingClientRect().top-area.getBoundingClientRect().top;
+   }
+   if(auto&&book.expedition?.readAnswers!==false)actions.at(-1)?.();
+ }
+ function listen({question,answer:text,replyId},index,button,stamp){
+   function savedReply(){
+     if(!area.isConnected)return;
+     const turns=savedTurns();
+     const reply=replyId?turns.find(turn=>turn.replyId===replyId):turns[index];
+     if(reply?.question===question&&reply?.answer===text)return reply;
+   }
    let timer=null;
    function stopReading(){
      clearInterval(timer);timer=null;
@@ -136,54 +181,53 @@ async function optional(d,s,review,turn,fromRecords){
    }
    function complete(byReading){
      stopReading();
-     const saved=latest?entry:entry.recent?.[turn];
-     if(!current()||saved?.question!==question||saved?.answer!==text||(replyId&&saved.replyId!==replyId))return;
-     const newStamp=!completionLabel(saved);
+     const reply=savedReply();
+     if(!reply)return;
+     const newStamp=!completionLabel(reply);
      if(newStamp){
-       saved.replyId??=crypto.randomUUID();
-       saved.completion={replyId:saved.replyId,method:byReading?'reading':'listening'};
-       stamp.textContent=completionLabel(saved);
+       reply.replyId??=crypto.randomUUID();
+       reply.completion={replyId:reply.replyId,method:byReading?'reading':'listening'};
+       stamp.textContent=completionLabel(reply);
        stamp.hidden=false;
        stamp.classList.add('is-stamping');
      }
-     const rewarded=latest&&collect(byReading);
+     const rewarded=collect(byReading);
      if(newStamp||rewarded)saveState();
-     if(!rewarded)status.textContent=latest?'已朗读完毕 · 今日已领 2 分钟。':'已朗读完毕。';
+     if(!rewarded)status.textContent='已朗读完毕 · 已领 2 分钟。';
    }
    const finish=()=>complete(false);
    function unavailable(){
-     if(!latest||entry.claimed||timer!==null||!button.isConnected)return;
+     if(subjectEntry()?.claimed||timer!==null||!button.isConnected)return;
      let remaining=readingSeconds;
      const update=()=>{reading.textContent=`语音暂不可用，留在此页阅读 ${remaining} 秒即可获得 2 分钟。`};
      reading.hidden=false;update();
      timer=setInterval(()=>{
-       if(!button.isConnected||entry.claimed||entry.answer!==text)return stopReading();
+       if(subjectEntry()?.claimed||!savedReply())return stopReading();
        if(document.hidden)return;
        if(--remaining>0)return update();
        complete(true);
      },1000);
    }
-   const autoplay=auto&&book.expedition?.readAnswers!==false;
    const request=requestOnlineVoice();
    const control=(label,active)=>{
      button.setAttribute('aria-label',label);button.title=label;
      button.classList.toggle('is-playing',active);
    };
-   const device=(remaining,auto,afterOnlineFailure,retryOnline)=>
-     readAloud(remaining,button,status,finish,auto,afterOnlineFailure,control,unavailable,retryOnline);
-   function startVoice(auto){
-     return request?playAnswerVoice(text,button,status,finish,auto,request,
-       (remaining=text,retryOnline)=>device(remaining,true,true,retryOnline||retryVoice),
-       {control,tryDeviceOnBlock:true}):device(text,auto,false);
+   const device=(remaining,afterOnlineFailure,retryOnline)=>
+     readAloud(remaining,button,status,finish,true,afterOnlineFailure,control,unavailable,retryOnline);
+   function startVoice(){
+     return request?playAnswerVoice(text,button,status,finish,true,request,
+       (remaining=text,retryOnline)=>device(remaining,true,retryOnline||retryVoice),
+       {control,tryDeviceOnBlock:true}):device(text,false);
    }
-   function retryVoice(){stopVoice();stopVoice=startVoice(true)}
-   let stopVoice=startVoice(autoplay);
-   dispose=()=>{stopVoice();stopReading()};
+   function retryVoice(){stopVoice();stopVoice=startVoice()}
+   let stopVoice=startVoice();
+   return ()=>{stopVoice();stopReading()};
  }
- if(review){
-   const reply=turn===null?entry:entry.recent?.[turn];
-   if(reply?.answer)listen(reply,reply===entry&&d===now()&&!entry.claimed);
-   else if(entry.passed&&!entry.claimed){
+ if(conversationId!==null){
+   const entry=subjectEntry();
+   if(savedTurns().length)showConversation(!fromRecords&&d===now()&&!entry.claimed,!fromRecords);
+   else if(entry?.passed&&!entry.claimed){
      area.innerHTML='<button class="primary" type="button">领取原挑战奖励 · 2 分钟</button>';
      area.firstChild.onclick=()=>{
        if(!collect())return;
@@ -200,6 +244,10 @@ async function optional(d,s,review,turn,fromRecords){
  async function openComposer(focus=false){
    if(d!==now())return open();
    close();
+   area.classList.remove('qa-transcript');
+   area.removeAttribute('role');
+   area.removeAttribute('aria-label');
+   area.removeAttribute('tabindex');
    followup.hidden=true;
    if(!ready){
      showWaiting('正在打开问答…');
@@ -216,8 +264,8 @@ async function optional(d,s,review,turn,fromRecords){
    if(focus)$('#qa-input').focus();
  }
  function compose(draft='',notice=''){
-   area.innerHTML=`<form id="composer"><label for="qa-input">${entry.answer?'继续追问，或换个知识点':'你对哪个知识点还有疑问？'}</label>
-   <textarea id="qa-input" maxlength="180" rows="3" aria-describedby="qa-input-help qa-status" placeholder="${entry.answer?'比如，能再举个例子吗？':'比如，'+examples[s]}"></textarea>
+   area.innerHTML=`<form id="composer"><label for="qa-input">${conversationId?'你还想弄明白哪一步？':'你对哪个知识点还有疑问？'}</label>
+   <textarea id="qa-input" maxlength="180" rows="3" aria-describedby="qa-input-help qa-status" placeholder="${conversationId?'比如，能再举个例子吗？':'比如，'+examples[s]}"></textarea>
    <small id="qa-input-help">请勿输入原题、姓名或联系方式。</small>
    <button id="ask" class="primary" type="submit">提交问题</button></form>`;
    const form=$('#composer'),input=$('#qa-input');
@@ -239,23 +287,24 @@ async function optional(d,s,review,turn,fromRecords){
    if(book.expedition?.readAnswers!==false)prepareVoice();
    showWaiting('正在检查问题…');
    try{
-     const {guard,messages,finalReply,finalAnswer}=await import('./questions.js');
+     const {guard,messages,finalReply}=await import('./questions.js');
      if(!area.isConnected)return;
      const notice=guard(question);
      if(notice)return compose(draft,notice);
      status.textContent='AI 正在整理讲解…';
-     const raw=await requestText(messages(book,d,s,question));
+     const raw=await requestText(messages(book,d,s,question,savedTurns()));
      if(!area.isConnected)return;
-     const reply=finalReply?finalReply(raw):{answer:finalAnswer(raw),highlights:[]};
+     const reply=finalReply(raw);
      if(!reply?.answer)return compose(draft,'换个知识点问问吧。只讲方法，不代做题。');
-     if(entry.answer){
-       const {question,answer,highlights,replyId,completion}=entry;
-       entry.recent=[...(entry.recent||[]),{question,answer,highlights,replyId,completion}].slice(-3);
-     }
-     Object.assign(entry,{question,...reply,replyId:crypto.randomUUID()});
-     delete entry.completion;
+     const previous=savedTurns().at(-1);
+     conversationId??=crypto.randomUUID();
+     const entry=((book.optional??={})[d]??={})[s]??={};
+     const turns=(entry.conversations??={})[conversationId]??={};
+     const replyId=crypto.randomUUID();
+     const askedAt=Math.max(Date.now(),(previous?.askedAt||0)+1);
+     turns[replyId]={question,...reply,replyId,askedAt};
      saveState();
-     listen(entry,true);
+     showConversation(true,true);
      $('#qa-title').focus({preventScroll:true});
      scrollTo(0,0);
    }catch{

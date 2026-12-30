@@ -31,9 +31,8 @@ export function guard(text){
  stems??=courseStems();
  if(stems.some(stem=>overlaps(stem,key)))return '这像是探险里的原题。换个说法，问问背后的方法吧。';
 }
-export function messages(book,d,s,question){
- const entry=book.optional?.[d]?.[s];
- const context=entry?.answer?[...(entry.recent||[]),entry].slice(-2).map(({question,answer})=>({question,answer})):[];
+export function messages(book,d,s,question,turns=[]){
+ const context=(turns.length>2?[turns[0],...turns.slice(-2)]:turns).map(({question,answer})=>({question,answer}));
  const skills=new Set();
  for(let i=d;i>=0&&skills.size<4;i--){
    for(const key of Object.keys(book.holidayRewards?.[i]?.misses?.[s]||{})){
