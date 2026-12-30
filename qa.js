@@ -8,6 +8,7 @@ import {sharedAnswerVoice} from './sync.js';
 const requestOnlineVoice=()=>localAnswerVoice()?requestLocalVoice:sharedAnswerVoice();
 
 const icons=['book','math','english'];
+const examples=['比喻和拟人怎么区分？','为什么分数相加要先通分？','什么时候用过去时？'];
 const art=name=>`<img alt="" src="${icon(name)}" draggable="false">`;
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const $=selector=>document.querySelector(selector);
@@ -19,97 +20,135 @@ function close(){
  dispose();
  dispose=()=>{};
 }
-function open(){
+function open(showRecords=false){
  close();
  const day=now();
- const previous=Array.from({length:day},(_,d)=>names.map((name,s)=>({d,s,name,entry:book.optional?.[d]?.[s]}))).flat();
- const history=previous.filter(({entry})=>entry?.claimed&&entry.answer).reverse();
- const pending=previous.filter(({entry})=>(entry?.passed||entry?.answer)&&!entry.claimed);
+ const records=Array.from({length:day+1},(_,i)=>{
+   const d=day-i;
+   return names.flatMap((name,s)=>{
+     const entry=book.optional?.[d]?.[s];
+     if(!entry?.answer&&(!entry?.passed||entry.claimed))return [];
+     return [{
+       d,s,name,label:entry.question||(entry.answer?'讲解':'原挑战奖励'),
+       pending:!entry.claimed
+     },...(entry.recent||[]).map(({question},turn)=>({d,s,name,label:question,turn})).reverse()];
+   });
+ }).flat();
+ const pending=records.filter(record=>record.pending).length;
  game.quiet(day);
- root.innerHTML=`<section class="personal extra-page"><h1>问答</h1>
- <div class="summary">${art('lantern')}<div><h2>第 ${day+1} 天　已领 ${optionalMinutes(book,day)} / 6 分钟</h2>提问不限次，每科每天首次听完得 2 分钟</div></div>
- <div class="options">${names.map((name,s)=>{
+ root.innerHTML=`<section class="extra-page" aria-labelledby="qa-home-title">
+ <div class="qa-home-head"><h1 id="qa-home-title">问答</h1><span>第 ${day+1} 天 · 已领 ${optionalMinutes(book,day)} / 6 分钟</span></div>
+ <p>每科每天首次听完回答得 2 分钟</p>
+ <div class="qa-map">${names.map((name,s)=>{
    const v=book.optional?.[day]?.[s];
-   return `<button data-extra="${day}-${s}">${art(icons[s])}${name}<small>${v?.claimed?'✓ 已领 2 分钟 · 继续问':v?.answer?'继续问答 · +2 分钟':v?.passed?'领取 2 分钟':'去提问'}</small></button>`;
- }).join('')}${pending.map(({d,s,name})=>`<button data-extra="${d}-${s}">第 ${d+1} 天 · ${name}　待完成</button>`).join('')}</div>
- ${history.length?`<details class="options"><summary>往日问答 · 重听</summary>${history.map(({d,s,name,entry})=>`<button data-extra="${d}-${s}">第 ${d+1} 天 · ${name}<small>${esc(entry.question.slice(0,12))}</small></button>`).join('')}</details>`:''}
+   return `<button class="qa-marker t${s}" type="button" data-extra="${day}-${s}">${art(icons[s])}<b>${name}</b>${v?.claimed?'<small>✓ 已领 2 分钟</small>':''}</button>`;
+ }).join('')}</div>
+ ${records.length?`<details class="qa-records"${showRecords?' open':''}>
+   <summary>问答记录${pending?` <small>${pending} 条待领奖励</small>`:''}</summary>
+   <div>${records.map(({d,s,name,label,pending,turn})=>`<button type="button" data-extra="${d}-${s}" data-record data-turn="${turn??''}"><small>第 ${d+1} 天 · ${name}${pending?' · 待领':''}</small><b>${esc(label)}</b></button>`).join('')}</div>
+ </details>`:''}
  </section>`;
  scrollTo(0,0);
- root.querySelectorAll('[data-extra]').forEach(b=>b.onclick=()=>optional(...b.dataset.extra.split('-').map(Number)));
+ root.querySelectorAll('[data-extra]').forEach(button=>button.onclick=()=>{
+   const [d,s]=button.dataset.extra.split('-').map(Number);
+   const turn=button.dataset.turn;
+   void optional(d,s,button.hasAttribute('data-record'),turn?Number(turn):null);
+ });
  game.tabs('free');
 }
-async function optional(d,s){
+async function optional(d,s,record,turn){
  const entry=((book.optional??={})[d]??={})[s]??={};
- const examples=['比喻和拟人怎么区分？','为什么分数相加要先通分？','什么时候用过去时？'];
  close();
  game.quiet(d);
- root.innerHTML=game.panelHTML(d,names[s]+' · 知识问答',`<section class="qa"><h1>第 ${d+1} 天 · ${names[s]}问答</h1><div id="conversation"></div><p id="qa-status" role="status"></p><div id="composer"></div><button id="qa-back">返回问答</button></section>`);
+ root.innerHTML=`<section class="qa-sheet t${s}" aria-labelledby="qa-title">
+ <div class="qa-sheet-head"><h1 id="qa-title" tabindex="-1">${names[s]}问答</h1><small>第 ${d+1} 天</small></div>
+ <div class="paper"><div id="conversation"></div><p id="qa-status" role="status"></p></div>
+ </section>`;
  scrollTo(0,0);
  const area=$('#conversation'),status=$('#qa-status');
- game.backTo('问答',open);$('#qa-back').onclick=open;
+ game.backTo('问答',()=>open(record));
  function collect(){
    if(!area.isConnected||book.optional?.[d]?.[s]!==entry)return;
    if(!entry.claimed){entry.claimed=todayStr();saveState();status.textContent='★ 已获得 2 分钟游戏时间！'}
-   else status.textContent='✓ 已领 2 分钟，欢迎继续提问！';
+   else status.textContent='✓ 已领 2 分钟';
  }
- function listen(auto){
-   dispose();
-   const history=(entry.recent||[]).map(turn=>`<p class="qa-question">${esc(turn.question)}</p><div class="qa-answer">${esc(turn.answer)}</div>`).join('');
-   area.innerHTML=`${history?`<details><summary>前面的问答</summary>${history}</details>`:''}<p class="qa-question">${esc(entry.question)}</p><button id="play-reply" class="primary">▶ 朗读回答</button><div class="qa-answer">${esc(entry.answer)}</div>`;
-   status.textContent=entry.claimed?'✓ 已领 2 分钟':'完整听完，自动获得 2 分钟。';
+ function listen(reply,auto=false){
+   const latest=reply===entry;
+   area.innerHTML=`<div class="qa-reply"><h2>${esc(reply.question)}</h2><p class="qa-answer">${esc(reply.answer)}</p></div><button id="play-reply" class="primary" type="button">▶ 朗读回答</button>`;
+   status.textContent=latest?(entry.claimed?'✓ 已领 2 分钟':'完整听完，自动获得 2 分钟。'):'';
    const button=$('#play-reply');
-   button.after(status);
-   const text=entry.answer;
+   const text=reply.answer;
+   const finish=latest?collect:()=>{status.textContent='已朗读完毕。'};
    const autoplay=auto&&book.expedition?.readAnswers!==false;
    const request=requestOnlineVoice();
-   dispose=request?playAnswerVoice(text,button,status,collect,autoplay,request,
-     (remaining=text)=>readAloud(remaining,button,status,collect,true,true)):readAloud(text,button,status,collect,autoplay);
-   if(auto)button.scrollIntoView({block:'nearest'});
+   dispose=request?playAnswerVoice(text,button,status,finish,autoplay,request,
+     (remaining=text)=>readAloud(remaining,button,status,finish,true,true)):readAloud(text,button,status,finish,autoplay);
  }
- if(entry.answer)listen(d===now()&&!entry.claimed);
- if(entry.passed&&!entry.claimed&&!entry.answer){
-   area.innerHTML='<button class="primary">领取原挑战奖励 · 2 分钟</button>';
-   area.firstChild.onclick=()=>{collect();area.replaceChildren()};
+ if(record){
+   const reply=turn===null?entry:entry.recent?.[turn];
+   if(reply?.answer)listen(reply,reply===entry&&d===now()&&!entry.claimed);
+   else if(entry.passed&&!entry.claimed){
+     area.innerHTML='<button class="primary" type="button">领取原挑战奖励 · 2 分钟</button>';
+     area.firstChild.onclick=()=>{collect();area.replaceChildren()};
+   }
+   return;
  }
- if(d!==now())return;
- const composer=$('#composer');
+ function showWaiting(message){
+   area.innerHTML='<div class="qa-wait" aria-hidden="true"><i></i><i></i><i></i></div>';
+   status.textContent=message;
+ }
+ showWaiting('正在打开问答…');
  const ready=await Promise.resolve().then(configured).catch(()=>false);
  if(!area.isConnected)return;
  if(!ready){
-   composer.innerHTML='<p>请家长先到「我的 → 设置 → AI 设置」配置 API，就能提问啦。</p><button id="setup-api" class="primary">去 AI 设置</button>';
-   $('#setup-api').onclick=()=>game.aiSettings(()=>{if(area.isConnected)optional(d,s)});
+   status.textContent='';
+   area.innerHTML='<p>请家长先配置 AI，就能提问啦。</p><button id="setup-api" class="primary" type="button">去 AI 设置</button>';
+   $('#setup-api').onclick=()=>game.aiSettings(()=>{if(area.isConnected)void optional(d,s,false,null)});
    return;
  }
- composer.innerHTML=`<label><span></span><textarea maxlength="180" rows="3"></textarea></label><small>请勿发原题、姓名或联系方式。AI 会参考最近的同科问答和薄弱知识点。</small><button id="ask" class="primary">提交问题</button><p role="status"></p>`;
- if(!entry.answer)status.textContent=entry.claimed?'本日奖励已领取。':'不限次数，每科每天首次听完得 2 分钟。';
- const ask=$('#ask'),input=composer.querySelector('textarea'),hint=composer.querySelector('p');
- function reset(){
-   input.value='';
-   composer.querySelector('span').textContent=entry.answer?'继续追问，或换个知识点':'你对哪个知识点还有疑问？';
-   input.placeholder=entry.answer?'比如，能再举个例子吗？':'比如，'+examples[s];
-   hint.textContent='';
+ function compose(draft='',notice=''){
+   area.innerHTML=`<form id="composer"><label for="qa-input">${entry.answer?'继续追问，或换个知识点':'你对哪个知识点还有疑问？'}</label>
+   <textarea id="qa-input" maxlength="180" rows="3" aria-describedby="qa-input-help qa-status" placeholder="${entry.answer?'比如，能再举个例子吗？':'比如，'+examples[s]}"></textarea>
+   <small id="qa-input-help">请勿输入原题、姓名或联系方式。</small>
+   <button id="ask" class="primary" type="submit">提交问题</button></form>`;
+   const form=$('#composer'),input=$('#qa-input');
+   input.value=draft;
+   status.textContent=notice;
+   form.onsubmit=event=>{
+     event.preventDefault();
+     if(form.isConnected)void submit(input.value);
+   };
  }
- reset();
- ask.onclick=async()=>{
-   const question=input.value.trim();
-   if(ask.disabled)return;
+ async function submit(draft){
    if(d!==now())return open();
+   const question=draft.trim();
+   if(!question){
+     status.textContent='先写下你的问题吧。';
+     $('#qa-input').focus();
+     return;
+   }
    if(book.expedition?.readAnswers!==false)prepareVoice();
-   ask.disabled=input.disabled=true;hint.textContent='正在检查问题…';
+   showWaiting('正在检查问题…');
    try{
      const {guard,messages,finalAnswer}=await import('./questions.js');
      if(!area.isConnected)return;
      const notice=guard(question);
-     if(notice){hint.textContent=notice;return}
-     hint.textContent='正在整理讲解…';
+     if(notice)return compose(draft,notice);
+     status.textContent='AI 正在整理讲解…';
      const answer=finalAnswer(await requestText(messages(book,d,s,question)));
      if(!area.isConnected)return;
-     if(!answer){hint.textContent='换个知识点问问吧。只讲方法，不代做题。';return}
+     if(!answer)return compose(draft,'换个知识点问问吧。只讲方法，不代做题。');
      if(entry.answer)entry.recent=[...(entry.recent||[]),{question:entry.question,answer:entry.answer}].slice(-3);
-     Object.assign(entry,{question,answer});saveState();reset();listen(true);
-   }catch{hint.textContent='暂时没收到完整讲解，请检查网络和 AI 设置后重试。'}
-   finally{ask.disabled=input.disabled=false}
- };
+     Object.assign(entry,{question,answer});
+     saveState();
+     listen(entry,true);
+     $('#qa-title').focus({preventScroll:true});
+     scrollTo(0,0);
+   }catch{
+     if(area.isConnected)compose(draft,'暂时没收到完整讲解，请检查网络和 AI 设置后重试。');
+   }
+ }
+ compose();
 }
 return {open,close};
 }
