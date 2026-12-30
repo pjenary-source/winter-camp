@@ -214,20 +214,53 @@ body:has(.extra-page) #land::after{
 #qa-open-records{align-self:center;min-height:44px}
 #qa-open-records .qa-pending{margin-left:5px}
 .qa-records{
- width:min(510px,calc(100% - 24px));max-height:80dvh;padding:0;overflow:auto;
+ width:min(510px,calc(100% - 24px));max-height:min(85dvh,640px);padding:0;overflow:hidden;
  border:2px solid #fff;border-radius:23px;color:#123d68;background:#eef7ff;box-shadow:0 12px 36px #08254b66
 }
+.qa-records[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
 .qa-records::backdrop{background:#0928499c;backdrop-filter:blur(4px)}
-.qa-records-head{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:1;padding:10px 14px;background:#eef7ff}
+.qa-records-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px}
 .qa-records-head h2{font-size:21px}
 #qa-close-records{padding:0;width:44px;height:44px;border-radius:50%;background:#deedf9;font-size:22px;line-height:1}
-.qa-record-list{display:grid;gap:6px;padding:0 12px 12px}
+.qa-records-body{display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px;min-height:0;padding:0 12px 12px}
+.qa-record-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;padding:8px;border-radius:15px;background:#deedf9}
+.qa-record-days button{
+ position:relative;min-height:36px;padding:0;border:1px solid #c5daed;border-radius:9px;
+ background:#f8fcff;color:#44617b;font-size:14px;line-height:1
+}
+.qa-record-days button[data-has-records]{background:#cfe9ff;color:#12477b}
+.qa-record-days button[data-has-pending]::after{
+ content:"";position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:#eb9c29;box-shadow:0 0 0 1px #fff
+}
+.qa-record-days button[aria-current="date"]{border-color:#4087be}
+.qa-record-days button[aria-pressed="true"]{border-color:#1464a2;background:#1464a2;color:#fff}
+.qa-record-days button:disabled{border-color:transparent;background:#eaf3fa;color:#5c7185;opacity:.65}
+#qa-record-day{display:grid;grid-template-rows:auto minmax(0,1fr);gap:5px;min-height:0;min-width:0}
+.qa-record-day-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:0 4px}
+.qa-record-day-head h3{font-size:16px}
+.qa-record-list{
+ display:grid;align-content:start;gap:6px;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;
+ scrollbar-width:thin;padding:3px 4px 4px
+}
+.qa-record-empty{padding:13px 8px;border:1px dashed #bfd6eb;border-radius:12px;text-align:center;color:#466783;font-size:14px}
 .qa-record-list button{
  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-width:0;gap:2px 9px;
  padding:9px 12px;border:1px solid #d5e8f9;border-radius:12px;background:#fff;text-align:left;color:#123d68
 }
-.qa-record-list button b{grid-column:1;grid-row:2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.qa-record-list button :is(.qa-pending,.qa-stamp){grid-column:2;grid-row:1/span 2}
+.qa-record-list button b{grid-column:1/-1;grid-row:2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qa-record-list button :is(.qa-pending,.qa-stamp){grid-column:2;grid-row:1}
+@media(max-height:480px) and (min-width:480px){
+ .qa-records-body{grid-template-columns:minmax(0,.95fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+ .qa-record-days{align-self:start;gap:4px;padding:6px}
+ .qa-record-days button{min-height:33px}
+}
+@media(max-height:380px) and (max-width:479px){
+ .qa-records{max-height:calc(100dvh - 16px)}
+ .qa-records-head{padding-block:4px}
+ .qa-records-body{gap:6px}
+ .qa-record-days{gap:3px;padding:5px}
+ .qa-record-days button{min-height:26px}
+}
 @media(max-height:480px){.qa-map{padding-top:12dvh;min-height:135px}}
 @media(max-height:480px) and (orientation:landscape){
  .qa-map{padding-block:6px;min-height:min-content}

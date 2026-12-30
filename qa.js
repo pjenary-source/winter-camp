@@ -9,6 +9,7 @@ const requestOnlineVoice=()=>localAnswerVoice()?requestLocalVoice:sharedAnswerVo
 
 const icons=['book','math','english'];
 const examples=['比喻和拟人怎么区分？','为什么分数相加要先通分？','什么时候用过去时？'];
+const calendarDays=28;
 const readingSeconds=30;
 const art=name=>`<img alt="" src="${icon(name)}" draggable="false">`;
 const speaker=`<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 18h8L24 9v30l-10-9H6zM31 15q8 9 0 18m6-24q14 15 0 30"/></svg>`;
@@ -60,24 +61,22 @@ function close(){
  dispose();
  dispose=()=>{};
 }
-function open(showRecords=false){
+function open(recordDay=null){
  close();
  const day=now();
- const records=Array.from({length:day+1},(_,i)=>{
-   const d=day-i;
-   return names.flatMap((name,s)=>{
+ const recordsByDay=Array.from({length:day+1},(_,d)=>
+   names.flatMap((name,s)=>{
      const entry=book.optional?.[d]?.[s];
      const history=conversations(entry);
      if(!history.length&&entry?.passed&&!entry.claimed)history.push({id:'',turns:[]});
      return history.map(({id,turns},index)=>{
        const pending=!entry.claimed&&index===0;
        const claimed=entry.claimed&&(entry.claimedConversation??legacyConversation)===id;
-       return {d,s,name,id,count:turns.length,label:turns[0]?.question||(turns.length?'AI 讲解':'原挑战奖励'),
+       return {s,name,id,count:turns.length,label:turns[0]?.question||(turns.length?'AI 讲解':'原挑战奖励'),
          updated:turns.at(-1)?.askedAt||0,pending,mark:rewardMark(claimed,pending)};
      });
-   });
- }).flat().sort((a,b)=>Number(b.pending)-Number(a.pending)||b.d-a.d||b.updated-a.updated);
- const pending=records.filter(record=>record.pending).length;
+   }).sort((a,b)=>Number(b.pending)-Number(a.pending)||b.updated-a.updated));
+ const pending=recordsByDay.flat().filter(record=>record.pending).length;
  game.quiet(day);
  root.innerHTML=`<section class="extra-page" aria-labelledby="qa-home-title">
  <div class="qa-home-head"><h1 id="qa-home-title">问答</h1><span>第 ${day+1} 天 · 已领 ${optionalMinutes(book,day)} / 6 分钟</span></div>
@@ -86,24 +85,57 @@ function open(showRecords=false){
    const v=book.optional?.[day]?.[s];
    return `<button class="qa-marker t${s}" type="button" data-extra="${day}-${s}"${pendingReward(v)?' data-pending':''}>${art(icons[s])}<b>${name}</b>${rewardMark(v?.claimed,pendingReward(v))}</button>`;
  }).join('')}</div>
- ${records.length?`<button id="qa-open-records" type="button">问答记录${pending?` <span class="qa-pending">${pending} 条待领</span>`:''}</button>
+ <button id="qa-open-records" type="button">问答记录${pending?` <span class="qa-pending">${pending} 条待领</span>`:''}</button>
  <dialog class="qa-records" aria-labelledby="qa-records-title">
    <div class="qa-records-head"><h2 id="qa-records-title">问答记录</h2><button id="qa-close-records" type="button" aria-label="关闭问答记录">×</button></div>
-   <div class="qa-record-list">${records.map(({d,s,name,id,label,mark,count})=>`<button type="button" data-extra="${d}-${s}" data-record="${esc(id)}"><small>第 ${d+1} 天 · ${name}${count>1?` · ${count} 轮`:''}</small><b>${esc(label)}</b>${mark}</button>`).join('')}</div>
- </dialog>`:''}
+   <div class="qa-records-body">
+     <div class="qa-record-days" role="group" aria-label="按天查看问答记录">
+       ${Array.from({length:calendarDays},(_,d)=>{
+         const records=recordsByDay[d];
+         const hasPending=records?.some(record=>record.pending);
+         const label=`第 ${d+1} 天${d===day?'，当前天':''}${d>day?'，未解锁':`，${records.length} 条记录`}${hasPending?'，有奖励待领':''}`;
+         return `<button type="button" data-record-day="${d}" aria-label="${label}" aria-controls="qa-record-day" aria-pressed="false"${d===day?' aria-current="date"':''}${d>day?' disabled':''}${records?.length?' data-has-records':''}${hasPending?' data-has-pending':''}>${d+1}</button>`;
+       }).join('')}
+     </div>
+     <section id="qa-record-day" aria-labelledby="qa-record-day-title">
+       <div class="qa-record-day-head"><h3 id="qa-record-day-title"></h3><small id="qa-record-count" aria-live="polite"></small></div>
+       <div class="qa-record-list"></div>
+     </section>
+   </div>
+ </dialog>
  </section>`;
  scrollTo(0,0);
  const dialog=root.querySelector('.qa-records');
- if(dialog){
-   $('#qa-open-records').onclick=()=>dialog.showModal();
-   $('#qa-close-records').onclick=()=>dialog.close();
-   if(showRecords)dialog.showModal();
+ const dates=[...dialog.querySelectorAll('[data-record-day]')];
+ const list=dialog.querySelector('.qa-record-list');
+ function selectDay(d){
+   const records=recordsByDay[d];
+   dates.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===d)));
+   $('#qa-record-day-title').textContent=`第 ${d+1} 天`;
+   $('#qa-record-count').textContent=`${records.length} 条记录`;
+   list.innerHTML=records.length?records.map(({s,name,id,label,mark,count})=>
+     `<button type="button" data-extra="${d}-${s}" data-record="${esc(id)}"><small>${name}${count>1?` · ${count} 轮`:''}</small><b>${esc(label)}</b>${mark}</button>`
+   ).join(''):'<p class="qa-record-empty">这一天还没有问答记录</p>';
+   list.scrollTop=0;
  }
- root.querySelectorAll('[data-extra]').forEach(button=>button.onclick=()=>{
+ function showRecords(d){
+   selectDay(d);
+   dialog.showModal();
+ }
+ dates.forEach(button=>button.onclick=()=>selectDay(Number(button.dataset.recordDay)));
+ list.onclick=event=>{
+   const button=event.target.closest('[data-record]');
+   if(!button)return;
    const [d,s]=button.dataset.extra.split('-').map(Number);
-   const record=button.dataset.record;
-   const id=record??(button.hasAttribute('data-pending')?conversations(book.optional?.[d]?.[s])[0]?.id??'':null);
-   void optional(d,s,id,record!==undefined);
+   void optional(d,s,button.dataset.record,true);
+ };
+ $('#qa-open-records').onclick=()=>showRecords(day);
+ $('#qa-close-records').onclick=()=>dialog.close();
+ if(recordDay!==null)showRecords(Math.min(recordDay,day));
+ root.querySelectorAll('.qa-marker').forEach(button=>button.onclick=()=>{
+   const [d,s]=button.dataset.extra.split('-').map(Number);
+   const id=button.hasAttribute('data-pending')?conversations(book.optional?.[d]?.[s])[0]?.id??'':null;
+   void optional(d,s,id,false);
  });
  game.tabs('free');
 }
@@ -120,7 +152,7 @@ async function optional(d,s,conversationId,fromRecords){
  const area=$('#conversation'),status=$('#qa-status'),followup=$('#qa-followup'),reading=$('#qa-read-reward');
  let ready=false;
  followup.onclick=()=>void openComposer(true);
- game.backTo('问答',()=>open(fromRecords));
+ game.backTo('问答',()=>open(fromRecords?d:null));
  function collect(byReading=false){
    const entry=subjectEntry();
    if(!area.isConnected||!entry||entry.claimed)return false;
