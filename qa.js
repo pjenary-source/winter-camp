@@ -15,6 +15,8 @@ const art=name=>`<img alt="" src="${icon(name)}" draggable="false">`;
 const speaker=`<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 18h8L24 9v30l-10-9H6zM31 15q8 9 0 18m6-24q14 15 0 30"/></svg>`;
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const $=selector=>document.querySelector(selector);
+const questionBubble=question=>`<article class="qa-question" aria-label="我的问题"><p>${esc(question||'提问')}</p></article>`;
+const waitingDots='<div class="qa-wait" aria-hidden="true"><i></i><i></i><i></i></div>';
 const legacyConversation='legacy';
 const pendingReward=entry=>Boolean(entry&&!entry.claimed&&(entry.answer||entry.passed||Object.keys(entry.conversations||{}).length));
 const rewardMark=(claimed,pending)=>claimed?'<span class="qa-stamp">已领取</span>':
@@ -146,11 +148,18 @@ async function optional(d,s,conversationId,fromRecords){
  game.quiet(d);
  root.innerHTML=`<section class="qa-sheet t${s}" aria-labelledby="qa-title">
  <div class="qa-sheet-head"><h1 id="qa-title" tabindex="-1">${names[s]}问答</h1><small>第 ${d+1} 天</small></div>
- <div class="paper"><div id="conversation"></div><p id="qa-status" role="status"></p><p id="qa-read-reward" hidden></p><button id="qa-followup" class="primary" type="button" hidden>继续追问 <span aria-hidden="true">→</span></button></div>
+ <div class="paper"><div id="conversation"></div><p id="qa-status" role="status"></p><p id="qa-read-reward" hidden></p><div id="qa-composer" hidden></div><button id="qa-followup" class="primary" type="button" hidden>继续追问 <span aria-hidden="true">→</span></button></div>
  </section>`;
  scrollTo(0,0);
  const area=$('#conversation'),status=$('#qa-status'),followup=$('#qa-followup'),reading=$('#qa-read-reward');
+ const composer=$('#qa-composer');
  let ready=false;
+ let stopVoice=()=>{};
+ function stopPlayback(){
+   stopVoice();
+   stopVoice=()=>{};
+ }
+ dispose=stopPlayback;
  followup.onclick=()=>void openComposer(true);
  game.backTo('问答',()=>open(fromRecords?d:null));
  function collect(byReading=false){
@@ -161,17 +170,25 @@ async function optional(d,s,conversationId,fromRecords){
    status.textContent=byReading?'★ 阅读完成，已获得 2 分钟游戏时间！':'★ 已获得 2 分钟游戏时间！';
    return true;
  }
- function showConversation(auto=false,atLatest=false){
-   const turns=savedTurns();
+ function enableTranscript(){
    area.classList.add('qa-transcript');
    area.setAttribute('role','region');
    area.setAttribute('aria-label','问答对话');
    area.tabIndex=0;
+ }
+ function scrollToLatest(){
+   const last=area.lastElementChild;
+   if(last)area.scrollTop+=last.getBoundingClientRect().top-area.getBoundingClientRect().top;
+ }
+ function showConversation(auto=false,atLatest=false){
+   stopPlayback();
+   const turns=savedTurns();
+   enableTranscript();
    area.innerHTML=turns.map(reply=>{
      const label=completionLabel(reply);
      const paragraphs=highlightAnswer(reply.answer,reply.highlights).split(/\r?\n+/).filter(line=>line.trim());
      return `<div class="qa-turn">
-       <article class="qa-question" aria-label="我的问题"><p>${esc(reply.question||'提问')}</p></article>
+       ${questionBubble(reply.question)}
        <article class="qa-reply" aria-label="AI 讲解">
          <div class="qa-answer"><button class="qa-speaker" type="button" aria-label="朗读回答" title="朗读回答">${speaker}</button>
            ${paragraphs.map(line=>`<p>${line}</p>`).join('')}
@@ -182,22 +199,17 @@ async function optional(d,s,conversationId,fromRecords){
    }).join('');
    status.textContent=subjectEntry()?.claimed?'✓ 已领 2 分钟':'听完一条回答，即可获得 2 分钟。';
    followup.hidden=d!==now();
-   let stopVoice=()=>{};
    const actions=[...area.querySelectorAll('.qa-reply')].map((bubble,index)=>{
      const button=bubble.querySelector('.qa-speaker');
      const play=()=>{
-       stopVoice();
+       stopPlayback();
        const stop=listen(turns[index],index,button,bubble.querySelector('.qa-stamp'));
        stopVoice=()=>{stop();button.onclick=play};
      };
      button.onclick=play;
      return play;
    });
-   dispose=()=>stopVoice();
-   if(atLatest&&turns.length>1){
-     const last=area.lastElementChild;
-     area.scrollTop=last.getBoundingClientRect().top-area.getBoundingClientRect().top;
-   }
+   if(atLatest)scrollToLatest();
    if(auto&&book.expedition?.readAnswers!==false)actions.at(-1)?.();
  }
  function listen({question,answer:text,replyId},index,button,stamp){
@@ -270,40 +282,58 @@ async function optional(d,s,conversationId,fromRecords){
    }
    return;
  }
- function showWaiting(message){
-   area.innerHTML='<div class="qa-wait" aria-hidden="true"><i></i><i></i><i></i></div>';
+ function showWaiting(message,question){
+   composer.hidden=true;
+   composer.replaceChildren();
    status.textContent=message;
+   if(question){
+     enableTranscript();
+     area.insertAdjacentHTML('beforeend',`<div class="qa-turn qa-pending-turn">${questionBubble(question)}${waitingDots}</div>`);
+     scrollToLatest();
+   }else if(conversationId===null){
+     area.innerHTML=waitingDots;
+   }
  }
  async function openComposer(focus=false){
    if(d!==now())return open();
-   close();
-   area.classList.remove('qa-transcript');
-   area.removeAttribute('role');
-   area.removeAttribute('aria-label');
-   area.removeAttribute('tabindex');
+   stopPlayback();
+   area.querySelectorAll('.qa-speaker').forEach(button=>button.disabled=true);
    followup.hidden=true;
    if(!ready){
      showWaiting('正在打开问答…');
-     ready=await Promise.resolve().then(configured).catch(()=>false);
+     try{
+       const available=configured();
+       ready=typeof available==='boolean'?available:await available;
+     }catch{ready=false}
      if(!area.isConnected)return;
      if(!ready){
        status.textContent='';
-       area.innerHTML='<p>请家长先配置 AI，就能提问啦。</p><button id="setup-api" class="primary" type="button">去 AI 设置</button>';
-       $('#setup-api').onclick=()=>game.aiSettings(()=>{if(area.isConnected)void openComposer()});
+       if(conversationId===null)area.replaceChildren();
+       composer.hidden=false;
+       composer.innerHTML='<p>请家长先配置 AI，就能提问啦。</p><button id="setup-api" class="primary" type="button">去 AI 设置</button>';
+       $('#setup-api').onclick=()=>game.aiSettings(()=>{if(area.isConnected)void openComposer(focus)});
        return;
      }
    }
    compose();
-   if(focus)$('#qa-input').focus();
+   if(focus)$('#qa-input').focus({preventScroll:true});
  }
  function compose(draft='',notice=''){
-   area.innerHTML=`<form id="composer"><label for="qa-input">${conversationId?'你还想弄明白哪一步？':'你对哪个知识点还有疑问？'}</label>
-   <textarea id="qa-input" maxlength="180" rows="3" aria-describedby="qa-input-help qa-status" placeholder="${conversationId?'比如，能再举个例子吗？':'比如，'+examples[s]}"></textarea>
-   <small id="qa-input-help">AI 会参考当天本科已提交的练习。请勿填写个人信息。</small>
-   <button id="ask" class="primary" type="submit">提交问题</button></form>`;
+   area.querySelector('.qa-pending-turn')?.remove();
+   if(conversationId===null){
+     area.replaceChildren();
+     area.classList.remove('qa-transcript');
+   }
+   composer.hidden=false;
+   const label=conversationId?'你还想弄明白哪一步？':'你对哪个知识点还有疑问？';
+   composer.innerHTML=`<form id="composer"><label for="qa-input"${conversationId?' hidden':''}>${label}</label>
+   <textarea id="qa-input" aria-label="${label}" maxlength="180" rows="${conversationId?2:3}" aria-describedby="qa-input-help qa-status" placeholder="${conversationId?'输入追问…':'比如，'+examples[s]}"></textarea>
+   <button id="ask" class="primary" type="submit">${conversationId?'提交':'提交问题'}</button>
+   <small id="qa-input-help">AI 会参考当天本科已提交的练习。请勿填写个人信息。</small></form>`;
    const form=$('#composer'),input=$('#qa-input');
    input.value=draft;
    status.textContent=notice;
+   if(conversationId)area.scrollTop=area.scrollHeight;
    form.onsubmit=event=>{
      event.preventDefault();
      if(form.isConnected)void submit(input.value);
@@ -318,7 +348,7 @@ async function optional(d,s,conversationId,fromRecords){
      return;
    }
    if(book.expedition?.readAnswers!==false)prepareVoice();
-   showWaiting('正在检查问题…');
+   showWaiting('正在检查问题…',question);
    try{
      const {answeredExercises,guard,messages,finalReply}=await import('./questions.js');
      if(!area.isConnected)return;
