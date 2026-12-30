@@ -327,9 +327,8 @@ async function optional(d,s,conversationId,fromRecords){
    composer.hidden=false;
    const label=conversationId?'你还想弄明白哪一步？':'你对哪个知识点还有疑问？';
    composer.innerHTML=`<form id="composer"><label for="qa-input"${conversationId?' hidden':''}>${label}</label>
-   <textarea id="qa-input" aria-label="${label}" maxlength="180" rows="${conversationId?2:3}" aria-describedby="qa-input-help qa-status" placeholder="${conversationId?'输入追问…':'比如，'+examples[s]}"></textarea>
-   <button id="ask" class="primary" type="submit">${conversationId?'提交':'提交问题'}</button>
-   <small id="qa-input-help">AI 会参考当天本科已提交的练习。请勿填写个人信息。</small></form>`;
+   <textarea id="qa-input" aria-label="${label}" maxlength="180" rows="${conversationId?2:3}" aria-describedby="qa-status" placeholder="${conversationId?'输入追问…':'比如，'+examples[s]}"></textarea>
+   <button id="ask" class="primary" type="submit">${conversationId?'提交':'提交问题'}</button></form>`;
    const form=$('#composer'),input=$('#qa-input');
    input.value=draft;
    status.textContent=notice;
