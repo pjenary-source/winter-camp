@@ -206,6 +206,7 @@ body:has(.qa-sheet) #explore{pointer-events:auto}
 .qa-reply{overflow-wrap:anywhere;user-select:text}
 .qa-reply h2{margin:0 0 8px;font-size:18px;color:var(--stroke)}
 .qa-answer{line-height:1.8;white-space:pre-wrap}
+.qa-answer mark{padding-inline:.1em;border-radius:.2em;background:var(--tint);color:var(--stroke);font-weight:700}
 
 #debug-form label,.simulation label{display:block;width:100%;margin:12px 0;box-sizing:border-box}
 #debug-form input,#debug-form select,.simulation select{display:block;box-sizing:border-box;margin:8px 0 16px;padding:12px;width:100%;font-size:16px;border-radius:12px;border:1px solid #93b9ce;color:#163b57;background:white}

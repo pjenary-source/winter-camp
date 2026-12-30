@@ -13,6 +13,22 @@ const art=name=>`<img alt="" src="${icon(name)}" draggable="false">`;
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const $=selector=>document.querySelector(selector);
 
+function highlightAnswer(answer,highlights){
+ if(!Array.isArray(highlights)||typeof answer!=='string')return esc(answer);
+ const ranges=highlights.slice(0,3).flatMap(phrase=>{
+   if(typeof phrase!=='string'||!phrase.trim())return [];
+   const start=answer.indexOf(phrase);
+   return start<0?[]:[{start,end:start+phrase.length}];
+ }).sort((a,b)=>a.start-b.start||b.end-a.end);
+ let html='',offset=0;
+ for(const {start,end} of ranges){
+   if(start<offset)continue;
+   html+=esc(answer.slice(offset,start))+`<mark>${esc(answer.slice(start,end))}</mark>`;
+   offset=end;
+ }
+ return html+esc(answer.slice(offset));
+}
+
 export function createQuestions({book,game,now,saveState}){
 const root=$('#root');
 let dispose=()=>{};
@@ -74,7 +90,7 @@ async function optional(d,s,record,turn){
  }
  function listen(reply,auto=false){
    const latest=reply===entry;
-   area.innerHTML=`<div class="qa-reply"><h2>${esc(reply.question)}</h2><p class="qa-answer">${esc(reply.answer)}</p></div><button id="play-reply" class="primary" type="button">▶ 朗读回答</button>`;
+   area.innerHTML=`<div class="qa-reply"><h2>${esc(reply.question)}</h2><p class="qa-answer">${highlightAnswer(reply.answer,reply.highlights)}</p></div><button id="play-reply" class="primary" type="button">▶ 朗读回答</button>`;
    status.textContent=latest?(entry.claimed?'✓ 已领 2 分钟':'完整听完，自动获得 2 分钟。'):'';
    const button=$('#play-reply');
    const text=reply.answer;
@@ -130,16 +146,20 @@ async function optional(d,s,record,turn){
    if(book.expedition?.readAnswers!==false)prepareVoice();
    showWaiting('正在检查问题…');
    try{
-     const {guard,messages,finalAnswer}=await import('./questions.js');
+     const {guard,messages,finalReply,finalAnswer}=await import('./questions.js');
      if(!area.isConnected)return;
      const notice=guard(question);
      if(notice)return compose(draft,notice);
      status.textContent='AI 正在整理讲解…';
-     const answer=finalAnswer(await requestText(messages(book,d,s,question)));
+     const raw=await requestText(messages(book,d,s,question));
      if(!area.isConnected)return;
-     if(!answer)return compose(draft,'换个知识点问问吧。只讲方法，不代做题。');
-     if(entry.answer)entry.recent=[...(entry.recent||[]),{question:entry.question,answer:entry.answer}].slice(-3);
-     Object.assign(entry,{question,answer});
+     const reply=finalReply?finalReply(raw):{answer:finalAnswer(raw),highlights:[]};
+     if(!reply?.answer)return compose(draft,'换个知识点问问吧。只讲方法，不代做题。');
+     if(entry.answer){
+       const {question,answer,highlights}=entry;
+       entry.recent=[...(entry.recent||[]),{question,answer,highlights}].slice(-3);
+     }
+     Object.assign(entry,{question,...reply});
      saveState();
      listen(entry,true);
      $('#qa-title').focus({preventScroll:true});
