@@ -231,13 +231,13 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
    const s=names.findIndex(name=>label.startsWith(name));
    const tag=s===-1?'探险档案':names[s]+' · 第 '+(day+1)+' 天';
    const topic=s===-1?label:label.split('·').at(-1).trim();
-   return `<section class="panel t${s}"><div class="ribbon">${art(['book','math','english'][s]||'book')}<div><small>${tag}</small><b>${topic}</b></div></div>
- <article class="paper">${body}</article>
+   return `<section class="panel t${s}"><div class="ribbon">${art(['book','math','english'][s]||'book')}<div><small>${tag}</small><b id="study-panel-title">${topic}</b></div></div>
+ <article class="paper" tabindex="0" aria-labelledby="study-panel-title">${body}</article>
  <aside class="guide">${beasts.guide(day)}</aside></section>`;
  }
  function pack(){
    cancel();quiet(selected);
-   root.innerHTML='<section id="pack-page"><h1>神兽背包</h1><div id="pets"></div></section>';
+   root.innerHTML='<section id="pack-page"><h1 id="pack-title">神兽背包</h1><div id="pets" role="region" aria-labelledby="pack-title" tabindex="0"></div></section>';
    beasts.book(world,$('#pets'));backTo('我的',profile);scrollTo(0,0);
  }
  async function trophies(){

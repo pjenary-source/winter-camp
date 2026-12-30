@@ -12,7 +12,7 @@ const examples=['比喻和拟人怎么区分？','为什么分数相加要先通
 const readingSeconds=30;
 const art=name=>`<img alt="" src="${icon(name)}" draggable="false">`;
 const speaker=`<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 18h8L24 9v30l-10-9H6zM31 15q8 9 0 18m6-24q14 15 0 30"/></svg>`;
-const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const $=selector=>document.querySelector(selector);
 
 function highlightAnswer(answer,highlights){
@@ -107,9 +107,9 @@ async function optional(d,s,record,turn){
    const text=reply.answer;
    const paragraphs=highlightAnswer(text,reply.highlights).split(/\r?\n+/).filter(line=>line.trim());
    area.innerHTML=`<article class="qa-reply">
-     <div class="qa-reply-head"><div><small>你的问题</small><h2>${esc(reply.question)}</h2></div>
+     <div class="qa-reply-head"><div><small>你的问题</small><h2 title="${esc(reply.question)}">${esc(reply.question)}</h2></div>
        <button id="play-reply" class="qa-speaker" type="button" aria-label="朗读回答" title="朗读回答">${speaker}</button></div>
-     <div class="qa-explanation"><h3>AI 讲解</h3><div class="qa-answer">${paragraphs.map(line=>`<p>${line}</p>`).join('')}</div></div>
+     <div class="qa-explanation"><h3 id="qa-explanation-title">AI 讲解</h3><div class="qa-answer" role="region" aria-labelledby="qa-explanation-title" tabindex="0">${paragraphs.map(line=>`<p>${line}</p>`).join('')}</div></div>
      <p id="qa-read-reward" hidden></p>
    </article>`;
    status.textContent=latest?(entry.claimed?'✓ 已领 2 分钟':'完整听完，自动获得 2 分钟。'):'';

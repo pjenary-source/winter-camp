@@ -94,11 +94,12 @@ function camp(){
  const week=Math.floor(day/7),n=count(day),won=received(book,day);
  screen(`<div class="camp"><section class="hero"><h1>第 ${day+1} 天 · 任务营地</h1>
  <div class="row"><h2>锤子 ${n} / 3 ${game.hammers(day)}</h2><b>${days.filter(d=>count(d)===3).length} / 28 天</b></div></section>
+ <div class="camp-report"><div class="camp-report-body" role="region" aria-label="日期与任务进度" tabindex="0">
  <div class="week">${worlds.map((name,i)=>`<button data-day="${i*7}" class="${i===week?'on':''}" ${lock(i*7)}>${name}</button>`).join('')}</div>
  <div class="days">${days.slice(week*7,week*7+7).map(d=>`<button class="${count(d)===3?'done ':''}${d===day?'on':''}" data-day="${d}" ${lock(d)}>${d+1}</button>`).join('')}</div>
- <div class="camp-report">${subjects.map((course,s)=>`<section><b>${names[s]}　${course[day].title}</b><small>${previewMix(day,s,course[day],book[id(day,s)])}</small><strong>${completed(day,s)?'✓ 已打卡　🔨':game.steps(day,s)+' / 5 关'}</strong></section>`).join('')}
+ ${subjects.map((course,s)=>`<section><b>${names[s]}　${course[day].title}</b><small>${previewMix(day,s,course[day],book[id(day,s)])}</small><strong>${completed(day,s)?'✓ 已打卡　🔨':game.steps(day,s)+' / 5 关'}</strong></section>`).join('')}
  <p>每天 15 题，每题 3 分钟。首次答错扣 2 分钟，订正不重复扣。问答听完每科再加 2 分钟，每章第 7 天可额外领取 15 分钟。</p>
- <b>${n===3?(completion(book,day)||'已完成')+' · 错 '+mistakes(book,day).length+' 题 · '+(claimed(book,day)?'已领 '+won+' 分钟':'打卡待领 '+minutes(book,day)+' 分钟，问答已领 '+optionalMinutes(book,day)+' 分钟'):'已获得 '+n+' 把锤子'}</b>
+ <b>${n===3?(completion(book,day)||'已完成')+' · 错 '+mistakes(book,day).length+' 题 · '+(claimed(book,day)?'已领 '+won+' 分钟':'打卡待领 '+minutes(book,day)+' 分钟，问答已领 '+optionalMinutes(book,day)+' 分钟'):'已获得 '+n+' 把锤子'}</b></div>
  <button id="resume" class="primary">${n===3?'返回':game.beasts.total(day)?'继续':'开始'} · 探索地图</button></div></div>`);
  root.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>visit(+b.dataset.day,camp));
  $('#resume').onclick=home;
