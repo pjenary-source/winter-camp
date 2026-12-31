@@ -493,9 +493,9 @@ async function optional(d,s,conversationId,fromRecords){
    try{
      const {answeredExercises,guard,messages,finalReply}=await import('./questions.js');
      if(!area.isConnected)return;
-     const exercises=answeredExercises(book,d,s);
-     const notice=guard(question,exercises,imageCount>0);
+     const notice=guard(question,imageCount>0);
      if(notice)return compose(draft,images,notice);
+     const exercises=answeredExercises(book,d,s);
      status.textContent='AI 正在整理讲解…';
      const raw=await requestText(messages(book,d,s,question,savedTurns(),exercises,images));
      if(!area.isConnected)return;
