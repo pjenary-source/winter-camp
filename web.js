@@ -174,7 +174,7 @@ export async function requestTextAssessment(messages){
 export async function requestText(messages){
  if(signedIn())return gradeShared(messages);
  const current=config;
- if(!current)throw Error('请在「我的 → 设置」中填写 AI 设置。');
+ if(!current)throw Error('请先配置 AI 服务。');
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),180000);
  try{

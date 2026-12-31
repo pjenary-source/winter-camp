@@ -34,6 +34,23 @@ function requestNotice({status,modelStatus}={},hasImages){
  return '暂时没收到完整讲解，请检查网络和 AI 设置后重试。';
 }
 
+function parentMessages(question,images,history){
+ const system={role:'system',content:'你是家长使用的通用 AI 助手。可以讨论不同主题，按用户的要求解答。仅返回 JSON {"answer":"回答正文"}，段落之间用换行。'};
+ const encoder=new TextEncoder();
+ const turns=[];
+ const build=()=>[system,{role:'user',content:turns.length?JSON.stringify({对话:turns,新问题:question}):question}];
+ for(const turn of history.slice(-8).reverse()){
+   turns.unshift(turn);
+   const input=build();
+   if(input[1].content.length<=16000&&encoder.encode(JSON.stringify({messages:input})).length<=24000)continue;
+   turns.shift();
+   break;
+ }
+ const input=build();
+ if(images.length)input[1].content=[{type:'text',text:input[1].content||'请看看这些图片。'},...images.map(url=>({type:'image_url',image_url:{url}}))];
+ return input;
+}
+
 async function prepareImage(file){
  const url=URL.createObjectURL(file);
  try{
@@ -183,13 +200,15 @@ function open(recordDay=null){
  });
  game.tabs('free');
 }
-async function optional(d,s,conversationId,fromRecords){
+async function optional(d,s,conversationId,fromRecords,parentBack){
+ const parentMode=Boolean(parentBack);
+ const parentHistory=[];
  const subjectEntry=()=>book.optional?.[d]?.[s];
  const savedTurns=()=>conversationTurns(subjectEntry(),conversationId);
  close();
  game.quiet(d);
  root.innerHTML=`<section class="qa-sheet t${s}" aria-labelledby="qa-title">
- <div class="qa-sheet-head"><div class="qa-heading"><h1 id="qa-title" tabindex="-1">${names[s]}问答</h1><p id="qa-voice-status" role="status"></p></div><small>第 ${d+1} 天</small></div>
+ <div class="qa-sheet-head"><div class="qa-heading"><h1 id="qa-title" tabindex="-1">${parentMode?'家长 AI 问答':names[s]+'问答'}</h1><p id="qa-voice-status" role="status"></p></div>${parentMode?'':`<small>第 ${d+1} 天</small>`}</div>
  <div class="paper"><div id="conversation"></div><p id="qa-status" role="status"></p><p id="qa-reward-status" role="status"></p><p id="qa-read-reward" hidden></p><div id="qa-composer" hidden><div class="qa-composer-controls"></div></div><button id="qa-followup" class="primary" type="button" hidden>继续追问 <span aria-hidden="true">→</span></button></div>
  </section>`;
  scrollTo(0,0);
@@ -223,7 +242,7 @@ async function optional(d,s,conversationId,fromRecords){
    transcriptSize.disconnect();
  };
  followup.onclick=()=>void openComposer(true);
- game.backTo('问答',()=>open(fromRecords?d:null));
+ game.backTo(parentMode?'我的':'问答',parentBack??(()=>open(fromRecords?d:null)));
  function collect(byReading=false){
    const entry=subjectEntry();
    if(!area.isConnected||!entry||entry.claimed)return false;
@@ -369,7 +388,7 @@ async function optional(d,s,conversationId,fromRecords){
    }
  }
  async function openComposer(focus=false){
-   if(d!==now())return open();
+   if(!parentMode&&d!==now())return open();
    followup.hidden=true;
    if(!ready){
      showWaiting('正在打开问答…');
@@ -382,8 +401,7 @@ async function optional(d,s,conversationId,fromRecords){
        status.textContent='';
        if(conversationId===null)area.replaceChildren();
        composer.hidden=false;
-       controls.innerHTML='<p>请家长先配置 AI，就能提问啦。</p><button id="setup-api" class="primary" type="button">去 AI 设置</button>';
-       $('#setup-api').onclick=()=>game.aiSettings(()=>{if(area.isConnected)void openComposer(focus)});
+       controls.innerHTML='<p id="qa-unconfigured">请家长先配置 AI，就能提问啦。</p>';
        return;
      }
    }
@@ -392,16 +410,17 @@ async function optional(d,s,conversationId,fromRecords){
  }
  function compose(draft='',images=[],notice=''){
    area.querySelector('.qa-pending-turn')?.remove();
-   if(conversationId===null){
+   if(conversationId===null&&!parentHistory.length){
      area.replaceChildren();
      area.classList.remove('qa-transcript');
    }
    composer.hidden=false;
-   const label=conversationId?'你还想弄明白哪一步？':'你对哪个知识点还有疑问？';
-   controls.innerHTML=`<form id="composer"><label for="qa-input"${conversationId?' hidden':''}>${label}</label>
+   const ongoing=Boolean(conversationId||parentHistory.length);
+   const label=parentMode?'输入你的问题':ongoing?'你还想弄明白哪一步？':'你对哪个知识点还有疑问？';
+   controls.innerHTML=`<form id="composer"><label for="qa-input"${ongoing?' hidden':''}>${label}</label>
    <div class="qa-attachments" hidden><div class="qa-previews" aria-label="待发送的图片"></div><small id="qa-image-count" aria-live="polite"></small></div>
    <div class="qa-input-wrap">
-     <textarea id="qa-input" aria-label="${label}" maxlength="180" rows="${conversationId?2:3}" aria-describedby="qa-status" placeholder="${conversationId?'输入追问…':'比如，'+examples[s]}"></textarea>
+     <textarea id="qa-input" aria-label="${label}" maxlength="${parentMode?3000:180}" rows="${ongoing?2:3}" aria-describedby="qa-status" placeholder="${parentMode?'输入问题…':ongoing?'输入追问…':'比如，'+examples[s]}"></textarea>
      <div class="qa-composer-actions">
        <div class="qa-image-picker">
          <button id="qa-add-image" type="button" aria-label="添加图片" aria-expanded="false" aria-controls="qa-image-options">+</button>
@@ -410,7 +429,7 @@ async function optional(d,s,conversationId,fromRecords){
            <button type="button" data-picker="qa-album">选相册</button>
          </div>
        </div>
-       <button id="ask" class="primary" type="submit" disabled>${conversationId?'提交':'提交问题'}</button>
+       <button id="ask" class="primary" type="submit" disabled>${parentMode?'发送':ongoing?'提交':'提交问题'}</button>
      </div>
    </div>
    <input id="qa-camera" type="file" accept="image/*" capture="environment" hidden>
@@ -471,7 +490,7 @@ async function optional(d,s,conversationId,fromRecords){
      previews.scrollLeft=previews.scrollWidth;
      status.toggleAttribute('data-qa-notice',failed||full);
      status.textContent=[failed?'有图片无法读取，请换一张。':'',full?'一次最多发送 9 张图片。':''].filter(Boolean).join('');
-     if(conversationId)scrollToLatest();
+     if(ongoing)scrollToLatest();
    }
    form.querySelectorAll('input[type=file]').forEach(picker=>picker.onchange=addFiles);
    previews.onclick=event=>{
@@ -487,19 +506,36 @@ async function optional(d,s,conversationId,fromRecords){
    };
    input.oninput=update;
    showPreviews();
-   if(conversationId)scrollToLatest();
+   if(ongoing)scrollToLatest();
    form.onsubmit=event=>{
      event.preventDefault();
      if(form.isConnected&&!ask.disabled)void submit(input.value,images);
    };
  }
  async function submit(draft,images){
-   if(d!==now())return open();
+   if(!parentMode&&d!==now())return open();
    const question=draft.trim();
    const imageCount=images.length;
-   if(book.expedition?.readAnswers!==false)prepareVoice();
-   showWaiting('正在检查问题…',{question,imageCount},images);
+   if(!parentMode&&book.expedition?.readAnswers!==false)prepareVoice();
+   showWaiting(parentMode?'AI 正在回复…':'正在检查问题…',{question,imageCount},images);
    try{
+     if(parentMode){
+       const raw=await requestText(parentMessages(question,images,parentHistory));
+       if(!area.isConnected)return;
+       let answer;
+       try{
+         const clean=raw.trim().replace(/^<(think|analysis|reasoning)>[\s\S]*?<\/\1>\s*/i,'').replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
+         answer=JSON.parse(clean)?.answer;
+       }catch{}
+       if(typeof answer!=='string'||!answer.trim())return compose(draft,images,'AI 没有返回可显示的回复，原问题已保留。');
+       parentHistory.push({question,answer});
+       const turn=area.querySelector('.qa-pending-turn');
+       turn.classList.remove('qa-pending-turn');
+       turn.querySelector('.qa-wait').outerHTML=`<article class="qa-reply" aria-label="AI 回复"><div class="qa-answer">${
+         answer.trim().split(/\r?\n+/).map(line=>`<p>${esc(line)}</p>`).join('')}</div></article>`;
+       compose();
+       return;
+     }
      const {answeredExercises,guard,messages,finalReply,refusalNotice}=await import('./questions.js');
      if(!area.isConnected)return;
      const notice=guard(question,imageCount>0);
@@ -539,7 +575,7 @@ async function optional(d,s,conversationId,fromRecords){
  }
  await openComposer();
 }
-return {open,close};
+return {open,close,openParent:goBack=>void optional(now(),0,null,false,goBack)};
 }
 
 function liftComposer(composer,transcript){

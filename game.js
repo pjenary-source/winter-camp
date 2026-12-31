@@ -1,6 +1,6 @@
 import {needsLogin} from './sync.js';
 import {account,aiSettings} from './web.js';
-import {debug,parentSettings,grading} from './debug.js';
+import {debug,parentSettings,hasParentPassword,verifyParentPassword,grading,setDebugCode,setGrade} from './debug.js';
 import {prizes as hatchery} from './prize.js';
 import {routes} from './routes.js';
 import {received,minutes,mistakes,localDate} from './journey.js';
@@ -41,7 +41,7 @@ function music(w,on){
  };
  beat();loop=setInterval(beat,[565,438,668,830][w]);
 }
-export function expedition({book,steps,save,completed,count,now,unlocked,lock,choose,cancel,enter,detail,log,repair,free}){
+export function expedition({book,steps,save,completed,count,now,unlocked,lock,choose,cancel,enter,detail,log,repair,free,parentChat}){
  // A synced profile may replace the expedition preferences.
  const state=()=>book.expedition??={};
  const mask=$('#popup'),background=$('#land'),root=$('#root'),header=$('#page-header');
@@ -71,6 +71,29 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
    mask.scrollTop=0;
    $('#dismiss').onclick=close;
    if(!mask.open)mask.showModal();sound();
+ }
+ function bindSnowball(button){
+   let taps=0,last=0;
+   button.onclick=()=>{
+     const time=performance.now();
+     if(time-last>1200)taps=0;
+     last=time;
+     if(++taps<5)return;
+     taps=0;
+     popup('雪团设置','<div class="settings-menu"><button id="ai-settings" type="button">AI 设置　›</button><button id="debug-settings" type="button">调试设置　›</button></div>');
+     $('#ai-settings').onclick=()=>aiSettings();
+     $('#debug-settings').onclick=debugSettings;
+   };
+ }
+ function debugSettings(){
+   popup('调试设置',`<form id="debug-form"><label>调试口令<input id="debug-code" type="password" inputmode="numeric" autocomplete="off"></label><button class="primary">确定</button><p role="status"></p></form>`);
+   const form=$('#debug-form'),input=$('#debug-code');
+   form.onsubmit=event=>{
+     event.preventDefault();
+     const value=input.value;
+     input.value='';
+     if(!setDebugCode(value))form.querySelector('[role=status]').textContent=debug?'调试模式已开启。':'调试模式已关闭。';
+   };
  }
  mask.onclick=e=>{if(e.target===mask){
   const r=mask.getBoundingClientRect();
@@ -159,8 +182,9 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
     <button class="arrow left" aria-label="上一天">‹</button><button class="arrow right" aria-label="下一天">›</button>
    </section>
    <div class="waypoints">${days.slice(world*7,world*7+7).map(i=>`<button data-walk="${i}" ${lock(i)} aria-label="第${i+1}天" class="${i===d?'selected':count(i)===3?'earned':''}">${i+1}</button>`).join('')}</div>
-   ${art(bot(),'home-guide')}</section>`;
+   <button class="home-guide snowball" type="button" aria-label="雪团">${art(bot())}</button></section>`;
    tabs('home-tab');
+   bindSnowball($('.home-guide'));
    $('#world').onclick=overview;
    if($('#jump'))$('#jump').onclick=()=>atlas();
    all('[data-walk]').forEach(b=>b.onclick=()=>atlas(+b.dataset.walk));
@@ -199,7 +223,7 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
    cancel();if(!unlocked(selected))selected=now();
    quiet(selected);
    root.innerHTML=`<section class="personal"><h1>我的</h1>
-    <div class="summary">${art(bot())}<div><h2>雪境探险家</h2>打卡 ${wins()} 天</div></div>
+    <div class="summary"><button class="snowball" type="button" aria-label="雪团">${art(bot())}</button><div><h2>雪境探险家</h2>打卡 ${wins()} 天</div></div>
     <div class="options"><div id="route-account"></div>
     <button id="bag">${art('pack')}神兽背包<small>${beasts.tally()} / 32</small></button>
     <button id="history">${art('book')}学习手记</button>
@@ -207,19 +231,51 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
     <button id="settings">${art('compass')}设置</button></div></section>`;
    $('.personal').style.setProperty('--avatar','url("'+icon(bot())+'")');
    if(!debug)accountButton();tabs('mine');scrollTo(0,0);
+   bindSnowball($('.summary .snowball'));
    $('#bag').onclick=pack;$('#history').onclick=()=>log();$('#stars').onclick=trophies;
    $('#settings').onclick=settings;
  }
  if(debug){
    const button=document.createElement('button');
    button.id='lab-mode';button.textContent='调试';
-   button.onclick=()=>parentSettings(popup);document.body.append(button);
+   button.onclick=()=>{
+     popup('调试判题','<div class="settings-menu"><label>判题方式 <select id="grading"><option value="normal">正常判题</option><option value="right">全部算对</option><option value="wrong">全部算错</option></select></label><button id="debug-settings" type="button">调试设置　›</button></div>');
+     const mode=$('#grading');
+     mode.value=grading();mode.onchange=()=>setGrade(mode.value);
+     $('#debug-settings').onclick=debugSettings;
+   };document.body.append(button);
  }
  function settings(){
-   popup('设置',`<div class="audio-prefs">${[['sound','背景音乐'],['speech','神兽语音'],['thunder','天罚音效'],['readAnswers','问答自动朗读']].map(([key,label])=>`<label>${label}<input type="checkbox" data-sound="${key}" ${(key==='sound'?state().sound:state()[key]!==false)?'checked':''}></label>`).join('')}<button id="ai-settings">AI 设置　›</button><button id="parent-password-settings">家长密码　›</button></div>`);
-   $('#ai-settings').onclick=()=>aiSettings();
-   $('#parent-password-settings').onclick=()=>parentSettings(popup);
+   popup('设置',`<div class="audio-prefs">${[['sound','背景音乐'],['speech','神兽语音'],['thunder','天罚音效'],['readAnswers','问答自动朗读']].map(([key,label])=>`<label>${label}<input type="checkbox" data-sound="${key}" ${(key==='sound'?state().sound:state()[key]!==false)?'checked':''}></label>`).join('')}<button id="parent-settings" type="button">家长设置　›</button></div>`);
+   $('#parent-settings').onclick=openParentSettings;
    all('[data-sound]').forEach(b=>b.onchange=()=>{state()[b.dataset.sound]=b.checked;save();sound()});
+ }
+ function openParentSettings(){
+   function showMenu(verified){
+     popup('家长设置','<div class="settings-menu"><button id="parent-password-settings" type="button">家长密码　›</button><button id="parent-ai-chat" type="button">AI 问答　›</button></div>');
+     $('#parent-password-settings').onclick=()=>parentSettings(popup);
+     $('#parent-ai-chat').onclick=()=>{
+       if(verified&&hasParentPassword()){close();parentChat(profile)}
+       else if(hasParentPassword())openParentSettings();
+       else{close();free()}
+     };
+   }
+   if(!hasParentPassword())return showMenu(false);
+   popup('家长设置','<form id="parent-access-form" class="settings-menu"><label>家长密码<input id="parent-access-password" type="password" autocomplete="current-password" required></label><button class="primary">进入家长设置</button><p role="status"></p></form>');
+   const form=$('#parent-access-form'),input=$('#parent-access-password'),button=form.querySelector('button'),status=form.querySelector('[role=status]');
+   form.onsubmit=async event=>{
+     event.preventDefault();
+     if(button.disabled)return;
+     button.disabled=true;
+     try{
+       const valid=await verifyParentPassword(input.value);
+       if(!form.isConnected||!mask.open)return;
+       if(valid){input.value='';showMenu(true);return}
+       status.textContent='家长密码不正确。';
+       input.select();
+     }catch{status.textContent='无法验证家长密码，请重试。'}
+     finally{button.disabled=false}
+   };
  }
  function backTo(destination,goBack){
    const button=$('#explore');

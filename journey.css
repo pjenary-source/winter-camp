@@ -143,6 +143,9 @@ body:has(#pack-page) #land>*{display:none}
 @media(orientation:portrait) and (min-width:741px){#calendar .title{top:12%}}
 
 .home-guide{position:absolute;width:min(14vw,20vh);left:3%;bottom:8%;filter:drop-shadow(0 10px 5px #19568d77)}
+.snowball{display:block;flex:none;padding:0;border:0;background:transparent;box-shadow:none;touch-action:manipulation}
+.snowball img{display:block;width:100%}
+.snowball:active{translate:none}
 .personal{
  display:flex;flex-direction:column;min-height:0;width:100%;color:#124474;
  padding:max(clamp(10px,2dvh,22px),env(safe-area-inset-top)) max(3%,calc((100% - 640px)/2)) 12px
@@ -160,6 +163,8 @@ body:has(#pack-page) #land>*{display:none}
 .personal .options small{color:#487497;margin-left:10px}
 .personal .options button:last-child:not(.leave){border:0}
 .audio-prefs label{display:flex;align-items:center;justify-content:space-between;padding:12px 6px;font-weight:bold}
+.settings-menu button{width:100%;margin:5px 0}
+.settings-menu select,.settings-menu input{width:100%;margin:6px 0 10px}
 #popup .audio-prefs input{width:25px;flex:none;height:25px;accent-color:#087ece}
 @media(orientation:portrait){.home-guide{bottom:13%;width:18vw}}
 

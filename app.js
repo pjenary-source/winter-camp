@@ -19,8 +19,14 @@ let day=now(),study,opening=0;
 const save=debug?saveSimulation:saveState;
 const steps=(d,s)=>subjectSteps(book,d,s,completed(d,s),book.holidayRewards?.[d]?.requiredRoute?.[s]);
 const game=expedition({book,steps,save,completed,count,now,unlocked,lock,
- choose:home,cancel:()=>{opening++;qa.close()},repair:e=>open("repair",e),free:openQuestions,enter:(s,i)=>open('task',{s,i}),detail:()=>open('camp'),log:()=>open('journal')});
+ choose:home,cancel:()=>{opening++;qa.close()},repair:e=>open("repair",e),free:openQuestions,parentChat:openParentChat,enter:(s,i)=>open('task',{s,i}),detail:()=>open('camp'),log:()=>open('journal')});
 const qa=createQuestions({book,game,now,saveState:save});
+function openParentChat(goBack){
+ opening++;
+ root.removeAttribute('aria-busy');
+ study?.leave();
+ qa.openParent(goBack);
+}
 function openQuestions(){
  opening++;
  root.removeAttribute('aria-busy');
