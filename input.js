@@ -2,7 +2,7 @@ import {hasParentPassword,verifyParentPassword} from './debug.js';
 
 // 只比较笔迹和字库，不读取当前题目的答案。
 const alphabet={
- a:'8272211223355886877461 8189',b:'1119458286634225',c:'823213285988',d:'818922153281',e:'157565431324386986',
+ a:'8272211223355886877461 8189',b:'1119458286634225',c:'823213285988',d:'7434251648597887 8289',e:'157565431324386986',
  f:'72422229 1565',g:'7372211325477762 71793618',h:'111925447579',i:'4349 4141',j:'63683618 6161',
  k:'1119 821589',l:'4149',m:'19112343493653737989',n:'191123437379',o:'417283785928132341',p:'19114373653414',
  q:'72712115376772 7179',r:'1911346272',s:'8232133575682918',t:'31384969 1363',u:'12173969878289',
@@ -10,6 +10,14 @@ const alphabet={
  A:'195189 2676',B:'191171835515758919',D:'191161837819',E:'81111989 1565',F:'811119 1565',G:'8131132859888555',
  H:'1119 8189 1585',I:'1181 5159 1989',J:'8186592917',K:'1119 811589',L:'111989',M:'1911558189',N:'19118981',
  P:'191171836515',Q:'417283785928132341 5589',R:'191171836515 4589',T:'1181 5159',Y:'115581 5559'
+};
+const letterVariants={
+ a:['7534241536597875 758989','754425163859787589'],
+ b:['11192554858768692725','1119 15448486684929'],
+ d:['754435264859787665637281828788','744425173859687876637281728689'],
+ g:['7534241536597875 75796648'],
+ p:['1319 15438485664726'],
+ q:['7544251638597875 7579'],
 };
 function decode(code){
  return code.split(' ').map(stroke=>stroke.match(/../g).map(p=>[+p[0],+p[1]]));
@@ -19,27 +27,35 @@ function shape(lines){
  const points=lines.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
  const left=Math.min(...xs),top=Math.min(...ys),w=Math.max(...xs)-left,h=Math.max(...ys)-top;
  const size=Math.max(1,w,h),dx=Math.max(w,size*.32),dy=Math.max(h,size*.32);
- const cloud=new Set(),path=[];
+ const cloud=new Set(),path=[],strokes=[];
  // 最长横笔的位置和宽度能区分外轮廓相近的上下结构。
  let bar=0,barY=0;
- for(const line of lines)line.forEach(([x,y],i)=>{
-   const [a,b]=line[i-1]||line[i];
-   const [startX,startY]=line[0];
-   const width=(x-startX)/dx;
-   if(width>bar&&Math.abs(y-startY)/dy<width*.35){
-     bar=width;barY=((y+startY)/2-top)/dy;
-   }
-   const steps=Math.max(1,Math.ceil(edge*Math.hypot((x-a)/dx,(y-b)/dy)));
-   for(let j=1;j<=steps;j++){
-     const px=(a+(x-a)*j/steps-left-w/2)/dx,py=(b+(y-b)*j/steps-top-h/2)/dy;
-     const last=path.at(-1);
-     if(!i||Math.hypot(px-last[0],py-last[1])>=.12||i===line.length-1&&j===steps)path.push([px,py]);
-     const u=Math.round(grid/2+edge*px),v=Math.round(grid/2+edge*py);
-     cloud.add(v*grid+u);
-   }
- });
+ for(const line of lines){
+   const stroke=[];
+   let start=line[0];
+   line.forEach(([x,y],i)=>{
+     const [a,b]=line[i-1]||line[i];
+     const turning=Math.abs(y-b)>.6*Math.abs(x-a);
+     if(turning||(x-a)*(a-start[0])<0)start=[a,b];
+     const width=Math.abs(x-start[0])/dx;
+     if(width>bar&&Math.abs(y-start[1])/dy<width*.35){
+       bar=width;barY=((y+start[1])/2-top)/dy;
+     }
+     if(turning)start=[x,y];
+     const steps=Math.max(1,Math.ceil(edge*Math.hypot((x-a)/dx,(y-b)/dy)));
+     for(let j=1;j<=steps;j++){
+       const px=(a+(x-a)*j/steps-left-w/2)/dx,py=(b+(y-b)*j/steps-top-h/2)/dy;
+       const last=stroke.at(-1);
+       if(!i||Math.hypot(px-last[0],py-last[1])>=.12||i===line.length-1&&j===steps)stroke.push([px,py]);
+       const u=Math.round(grid/2+edge*px),v=Math.round(grid/2+edge*py);
+       cloud.add(v*grid+u);
+     }
+   });
+   path.push(...stroke);
+   strokes.push([stroke[0],stroke[Math.floor(stroke.length/2)],stroke.at(-1)]);
+ }
  const stride=Math.ceil(path.length/96);
- return {points:[...cloud],path:stride>1?path.filter((_,i)=>i%stride===0):path,bar,barY,aspect:(w-h)/size,count:lines.length};
+ return {points:[...cloud],path:stride>1?path.filter((_,i)=>i%stride===0):path,strokes,bar,barY,aspect:(w-h)/size,count:lines.length};
 }
 // 对齐书写轨迹，允许一笔连写标准字形里的几笔。
 function pathDistance(a,b){
@@ -55,6 +71,22 @@ function pathDistance(a,b){
    }
  }
  return Math.sqrt(costs[b.length]/(a.length+b.length));
+}
+const squaredDistance=([x,y],[u,v])=>(x-u)**2+(y-v)**2;
+// 用落笔、中点和收笔找另一字形中位置相近的笔画，允许调换笔顺或倒笔。
+function strokeDistance(a,b){
+ let total=0;
+ for(const [start,middle,end] of a){
+   let closest=Infinity;
+   for(const [from,center,to] of b){
+     const cost=squaredDistance(middle,center)+Math.min(
+       squaredDistance(start,from)+squaredDistance(end,to),
+       squaredDistance(start,to)+squaredDistance(end,from));
+     closest=Math.min(closest,cost);
+   }
+   total+=closest;
+ }
+ return Math.sqrt(total/(3*a.length));
 }
 function field({points}){
  const values=new Uint8Array(grid*grid).fill(100);
@@ -80,7 +112,8 @@ function field({points}){
 }
 const distance=(a,b)=>a.points.reduce((sum,p)=>sum+b[p],0)/(a.points.length*straight);
 let chinese;
-const letters=Object.entries(alphabet).map(([c,v])=>[c.toLowerCase(),shape(decode(v))]);
+const letters=Object.entries(alphabet).flatMap(([c,v])=>
+ [v,...(letterVariants[c]||[])].map(template=>[c.toLowerCase(),shape(decode(template))]));
 export function candidates(lines,bank=letters){
  if(!lines.some(line=>line.length))return [];
  const a=shape(lines.filter(line=>line.length)),map=field(a),scores=[];
@@ -96,13 +129,18 @@ export function candidates(lines,bank=letters){
  const byScore=(a,b)=>a.score-b.score;
  scores.sort(byScore);
  if(han){
-   // 笔顺和范字相差较大时，仍保留两个靠字形排在最前的字。
-   const outlines=scores.slice(0,2);
+   // 给只按字形排出的候选留位置，覆盖倒笔和连笔。
+   const outlines=scores.slice(0,3);
    // 只对形状接近的字做动态时间规整，控制手机端的计算量。
    scores.length=Math.min(scores.length,256);
-   for(const item of scores)item.score+=pathDistance(a.path,item.b.path)*32;
+   for(const item of scores){
+     const b=item.b,ordered=pathDistance(a.path,b.path);
+     const unordered=(strokeDistance(a.strokes,b.strokes)+strokeDistance(b.strokes,a.strokes))/2;
+     const gap=Math.abs(a.count-b.count);
+     item.score+=Math.min(ordered,unordered*.9+.025+gap*.008)*32;
+   }
    scores.sort(byScore);
-   return [...new Set([...scores.slice(0,6),...outlines,...scores.slice(6,8)])].slice(0,8).map(item=>item.c);
+   return [...new Set([...scores.slice(0,5),...outlines,...scores.slice(5,8)])].slice(0,8).map(item=>item.c);
  }
  return [...new Set(scores.map(item=>item.c))].slice(0,8);
 }

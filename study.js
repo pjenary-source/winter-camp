@@ -279,20 +279,19 @@ function quiz(task,v,label,i,route){
    }
    if(solved){
      options.forEach(o=>o.disabled=true);
-     const last=i===stepsFor(task,v).length-1;
      v.step=Math.max(v.step||0,i+1);
      game.beasts.update(day);
-     const pending=last?remainingMakeups(task,v,s):[];
-     const review=completed(d,s);
      const next=$('#next');next.hidden=false;
-     const leaveQuiz=last||i+1===task.steps.length;
-     const done=last&&review;
-     next.textContent=done?'回地图':leaveQuiz?(requiredFilm(task,v,s)?'看讲解，再挑战 →':pending.length||!last?'继续补题 →':'回地图 · 下一关'):'回地图 · 下一关';
-     next.onclick=()=>{
-       if(done)return home();
-       if(leaveQuiz&&(pending.length||!last||requiredFilm(task,v,s)))return finishQuiz(task,v,label,s,route);
-       home();
-     };
+     if(i+1<task.steps.length){
+       next.textContent='下一题';
+       next.onclick=()=>quiz(task,v,label,i+1,route);
+     }else if(completed(d,s)){
+       next.textContent='回地图';
+       next.onclick=home;
+     }else{
+       next.textContent=requiredFilm(task,v,s)?'看讲解，再挑战 →':'下一题';
+       next.onclick=()=>finishQuiz(task,v,label,s,route);
+     }
      next.focus({preventScroll:true});
    }
    saveState();
@@ -337,7 +336,7 @@ function finishQuiz(task,v,label,s,route){
    if(!ok)return;
    (v.makeups??={})[i]=true;
    saveState();
- },()=>completed(day,s)?home():finishQuiz(task,v,label,s,route));
+ },()=>finishQuiz(task,v,label,s,route),()=>'下一题');
 }
 function showClip(name,label,resume){
  const state=book['briefing-'+name]??={},clip=briefings[name];
@@ -378,7 +377,11 @@ function mixedRound(t,v,s,route,finish){
    if(ok)game.beasts.update(d);
    if(ok&&t.steps&&order.every(k=>mix[k]?.passed))completeQuiz(t,v,s);
    return !retry&&!ok&&attempts.length===1?'　首次答错扣 2 分钟，订正后换题验证。':'';
- },()=>entry.passed?home():resume());
+ },()=>completed(d,s)?home():resume(),()=>{
+   if(completed(d,s))return '回地图';
+   if(!entry.passed||order.some(k=>!mix[k]?.passed))return '下一题';
+   return '继续学习';
+ });
  if(s===2&&i<2){
    $('.paper').insertAdjacentHTML('beforeend',guideHTML());
    const guide=$('.time-guide');
@@ -396,10 +399,10 @@ function finishOralMakeup(t,v,label,s){
    if(fresh)celebrate();
  },home);
 }
-function practiceQuestion(label,title,q,retry,onAnswer,next){
+function practiceQuestion(label,title,q,retry,onAnswer,next,nextLabel=()=>'继续 →'){
  panel(label,`<h1>${title}</h1><h2>${esc(q.question)}</h2>
  ${typed(q)?answerField(q):`<div class="choices">${q.choices.map((choice,i)=>`<button><b>${'ABCD'[i]}</b>${esc(choice)}</button>`).join('')}</div>`}
- <div id="explain" aria-live="polite" hidden></div><button class="primary" id="next" hidden>继续 →</button>`);
+ <div id="explain" aria-live="polite" hidden></div><button class="primary" id="next" hidden></button>`);
  const input=$('#answer'),options=[...root.querySelectorAll('.choices button')],info=$('#explain');
  let answered=false, tries=0;
  function submit(answer,button){
@@ -422,9 +425,12 @@ function practiceQuestion(label,title,q,retry,onAnswer,next){
    if(!answered){input?.select();return}
    if(input){input.disabled=true;$('#check').disabled=true}
    options.forEach(option=>option.disabled=true);
-   $('#next').hidden=false;
-   if(title.startsWith('交叉练习')||title.startsWith('换个情境 · 同类补题'))$('#next').textContent='回地图';
-   $('#next').onclick=next;
+   const buttonNext=$('#next');
+   buttonNext.textContent=nextLabel();
+   buttonNext.hidden=false;
+   buttonNext.onclick=next;
+   buttonNext.focus({preventScroll:true});
+   buttonNext.scrollIntoView({block:'nearest'});
  }
  if(input)handwrite(input,q,names.findIndex(n=>label.startsWith(n)));
  if(input)input.form.onsubmit=event=>{event.preventDefault();submit(input.value.trim())};
