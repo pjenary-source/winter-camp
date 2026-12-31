@@ -256,7 +256,7 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
  }
  function openParentSettings(){
    function showMenu(verified){
-     popup('家长设置','<div class="settings-menu"><button id="parent-password-settings" type="button">家长密码　›</button><button id="parent-ai-chat" type="button">AI 问答　›</button></div>');
+     popup('家长设置',`<div class="settings-menu"><button id="parent-password-settings" type="button">${verified?'修改密码':'家长密码'}　›</button><button id="parent-ai-chat" type="button">${verified?'答疑解惑':'AI 问答'}　›</button></div>`);
      const returnToMenu=()=>showMenu(verified);
      $('#parent-password-settings').onclick=()=>parentSettings((title,body)=>popup(title,body,returnToMenu));
      $('#parent-ai-chat').onclick=()=>{
