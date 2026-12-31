@@ -139,6 +139,10 @@ body:not(.exploring) main{padding:0 0 28px;width:min(1050px,94%)}
 .paper>*+*{margin-top:15px}
 .paper h1{margin:0;font-weight:900;font-size:clamp(22px,2vw,29px);color:var(--stroke)}
 .paper h2{font-size:clamp(18px,1.45vw,21px);white-space:pre-line;overflow-wrap:anywhere}
+.learning-guide{margin:12px 0;line-height:1.65}
+.learning-guide summary{font-weight:600;cursor:pointer}
+.learning-guide ol{margin:8px 0;padding-inline-start:1.5em}
+.learning-guide li+li{margin-top:4px}
 .paper .tag{color:var(--stroke);background:var(--tint)}
 .checkpoint{display:flex;gap:10px;align-items:center;color:var(--stroke);font-weight:bold;font-size:15px}
 .checkpoint div{display:flex;gap:3px;background:#16457120;border-radius:20px;padding:3px;width:104px}

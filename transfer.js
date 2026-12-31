@@ -196,7 +196,7 @@ const focusPractice=[
 const bySubject=[chinese,math,english];
 export function transferQuestion(day,subject,task,index=0){
   if(task.checks)return focusPractice[day];
-  return task.follow?.[index]??bySubject[subject][day+1]?.[index];
+  return task.follow?.[index]??task.steps?.[index]?.makeup??bySubject[subject][day+1]?.[index];
 }
 
 

@@ -4,7 +4,7 @@ import {optionsFor,plan,guideHTML} from './mixed.js';
 import {worlds} from './landscape.js';
 import {taskKey as id,stepsFor,taskFor,editions,evaluate,firstRight,typed} from './attempts.js';
 import {workshops,kitName} from './workshop.js';
-import {subjects,names} from './course.js';
+import {subjects,names,chineseGuides} from './course.js';
 import {focus,previousFocus,lessonId} from './focus.js';
 import {assess} from './grading.js';
 import {rewardRecord,beginReward,recordMiss,finishReward} from './rewards.js';
@@ -201,12 +201,26 @@ function answerField(q,value=''){
  <div><input id="answer" lang="en" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="120" placeholder="${q.pinyin?'输入拼音，音节可用空格分开':'在这里输入'}" value="${esc(value)}">
  <button class="primary" id="check">确认答案</button></div></form>`;
 }
+const mathGuide={
+ title:'数学交卷前查三件事',
+ steps:[
+  '圈出最后一问：要总量、其中一份还是相差多少？把单位也圈出来。',
+  '给关键数写名字：和谁比？这是时间还是速度、长度还是面积、中间量还是答案？',
+  '代回原题核对一个条件。遇到“最多”或“至少”，再试紧挨着的一个数。'
+ ]
+};
+function taskGuide(subject,open=false){
+ const guide=subject===0?chineseGuides[day+1]:subject===1?mathGuide:undefined;
+ if(!guide)return '';
+ return `<details class="learning-guide"${open?' open':''}><summary>${esc(guide.title)}</summary><ol>${guide.steps.map(step=>'<li>'+esc(step)+'</li>').join('')}</ol></details>`;
+}
 function quiz(task,v,label,i,route){
  const d=day;
  const s=names.findIndex(n=>label.startsWith(n));
  const steps=stepsFor(task,v),q=steps[i];
  const extra=i>=task.steps.length;
  panel(label,`<div class="row"><h1>${extra?'补题 · 换个情境':task.title}</h1>${extra?'':meter(i,5)}</div>
+ ${taskGuide(s,s===0&&i===0&&d===8)}
  ${q.audio?'<button id="listen">▶　听录音</button><small id="hear">　听完再选，可以重听。</small>':''}
  ${q.circles?'<div class="rings">'+('<i></i>'.repeat(q.circles))+'</div>':''}
  <h2>${esc(q.question)}</h2>
@@ -494,6 +508,7 @@ function feedback(result){
 function response(t,v,label,route){
  const d=day,s=names.findIndex(name=>label.startsWith(name));
  panel(label,`<div class="mentor"><img src="${icon('lantern')}" alt=""><div><small>第 5 题 · 讲给${game.beasts.companion(day)?.name||'雪团'}听</small><h1>${t.title}</h1></div></div>
+ ${taskGuide(s,s===0&&d===4)}
  ${t.film?'<button id="again">↻ 重看短片</button>':''}
  ${t.checks?'<div class="row"><span class="tag">换个例子，自己讲</span><button id="explain-again">回看示范</button></div>':''}
  <div class="material">${esc(t.material)}</div>
