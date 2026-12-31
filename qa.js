@@ -242,7 +242,7 @@ async function optional(d,s,conversationId,fromRecords,parentBack){
    transcriptSize.disconnect();
  };
  followup.onclick=()=>void openComposer(true);
- game.backTo(parentMode?'我的':'问答',parentBack??(()=>open(fromRecords?d:null)));
+ game.backTo(parentMode?'家长设置':'问答',parentBack??(()=>open(fromRecords?d:null)));
  function collect(byReading=false){
    const entry=subjectEntry();
    if(!area.isConnected||!entry||entry.claimed)return false;

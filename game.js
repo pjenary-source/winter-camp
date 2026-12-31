@@ -63,13 +63,14 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
   }
  }
  function close(){beasts.hush();if(mask.open)mask.close()}
- mask.addEventListener('close',()=>{if(!mask.open){mask.replaceChildren();sound()}});
- function popup(title,body){
+ mask.addEventListener('close',()=>{if(!mask.open){mask.oncancel=null;mask.replaceChildren();sound()}});
+ function popup(title,body,onDismiss=close){
    beasts.hush();
    const symbol=title==='探险地图'?'compass':title==='神兽背包'?'pack':title==='成就馆'?'medal':'chest';
    mask.innerHTML=`<div class="row"><h2><img src="${icon(symbol)}" alt="">${title}</h2><button aria-label="关闭" id="dismiss">×</button></div>${body}`;
    mask.scrollTop=0;
-   $('#dismiss').onclick=close;
+   $('#dismiss').onclick=onDismiss;
+   mask.oncancel=onDismiss===close?null:event=>{event.preventDefault();onDismiss()};
    if(!mask.open)mask.showModal();sound();
  }
  function bindSnowball(button){
@@ -97,7 +98,10 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
  }
  mask.onclick=e=>{if(e.target===mask){
   const r=mask.getBoundingClientRect();
-  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){
+   const dismiss=$('#dismiss');
+   if(dismiss)dismiss.click();else close();
+  }
  }};
  function showLock(){
    const d=now(),missing=names.filter((_,s)=>!completed(d,s)).join('、');
@@ -253,15 +257,19 @@ export function expedition({book,steps,save,completed,count,now,unlocked,lock,ch
  function openParentSettings(){
    function showMenu(verified){
      popup('家长设置','<div class="settings-menu"><button id="parent-password-settings" type="button">家长密码　›</button><button id="parent-ai-chat" type="button">AI 问答　›</button></div>');
-     $('#parent-password-settings').onclick=()=>parentSettings(popup);
+     const returnToMenu=()=>showMenu(verified);
+     $('#parent-password-settings').onclick=()=>parentSettings((title,body)=>popup(title,body,returnToMenu));
      $('#parent-ai-chat').onclick=()=>{
-       if(verified&&hasParentPassword()){close();parentChat(profile)}
+       if(verified&&hasParentPassword()){
+         close();
+         parentChat(()=>{profile();returnToMenu()});
+       }
        else if(hasParentPassword())openParentSettings();
        else{close();free()}
      };
    }
    if(!hasParentPassword())return showMenu(false);
-   popup('家长设置','<form id="parent-access-form" class="settings-menu"><label>家长密码<input id="parent-access-password" type="password" autocomplete="current-password" required></label><button class="primary">进入家长设置</button><p role="status"></p></form>');
+   popup('家长设置','<form id="parent-access-form" class="settings-menu"><label>家长密码<input id="parent-access-password" type="password" autocomplete="current-password" required></label><button class="primary">确定</button><p role="status"></p></form>');
    const form=$('#parent-access-form'),input=$('#parent-access-password'),button=form.querySelector('button'),status=form.querySelector('[role=status]');
    form.onsubmit=async event=>{
      event.preventDefault();
