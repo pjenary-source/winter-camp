@@ -187,7 +187,8 @@ export async function requestText(messages){
        body:JSON.stringify({model:MODEL,reasoning_effort:EFFORT,messages,stream:false})
      });
    }catch{throw Error('无法连接，请检查网络、服务地址及跨域权限。')}
-   if(!response.ok)throw Error('点评请求未成功（HTTP '+response.status+'），请检查配置或额度。');
+   if(!response.ok)throw Object.assign(Error('点评请求未成功（HTTP '+response.status+'），请检查配置或额度。'),
+     {modelStatus:response.status});
    const body=await response.json();
    const text=body.choices?.[0]?.message?.content;
    return text;

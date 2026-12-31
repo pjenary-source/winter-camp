@@ -92,7 +92,8 @@ async function api(path, method = 'GET', payload, timeout = 12000) {
       status = '登录已过期，请重新登录';
       change(false);
     }
-    throw Error(data.error || '同步请求未成功（HTTP ' + response.status + '）');
+    throw Object.assign(Error(data.error || '同步请求未成功（HTTP ' + response.status + '）'),
+      {status: response.status, modelStatus: data.modelStatus});
   }
   return data;
 }
@@ -195,7 +196,8 @@ export async function gradeShared(messages) {
     await new Promise(resolve => setTimeout(resolve, 3000));
     const job = await api('/grade/' + result.job);
     if (job.state === 'done') return job.text;
-    if (job.state === 'failed') throw Error('点评请求未成功，请检查模型设置，稍后可以补评。');
+    if (job.state === 'failed') throw Object.assign(Error('点评请求未成功，请检查模型设置，稍后可以补评。'),
+      {modelStatus: job.modelStatus});
   }
   throw Error('点评请求未成功，请稍后重试。');
 }

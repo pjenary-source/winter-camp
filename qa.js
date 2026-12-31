@@ -24,6 +24,16 @@ function questionBubble({question,imageCount=0},images=[]){
    imageCount?`<small>${esc(imageCount)} 张图片</small>`:''}</article>`;
 }
 
+function imageRequestNotice({status,modelStatus}={}){
+ if(status===401)return '家庭账号登录已过期，请重新登录后重试。';
+ if(status===413||modelStatus===413)return '图片提交超过服务大小限制，请移除几张后重试。';
+ if(status===429||modelStatus===429)return 'AI 请求太频繁，请稍等片刻再试。';
+ if([400,415,422].includes(modelStatus))return 'AI 模型拒绝了这次图片请求。请确认 AI 设置里的模型支持图片，或换一张图再试。';
+ if([401,403].includes(modelStatus))return 'AI 服务验证未通过，请检查 AI 设置里的密钥和模型权限。';
+ if(modelStatus>=500)return 'AI 服务暂时无法处理这次图片请求，请稍后重试。';
+ return '暂时没收到完整讲解，请检查网络和 AI 设置后重试。';
+}
+
 async function prepareImage(file){
  const url=URL.createObjectURL(file);
  try{
@@ -489,7 +499,11 @@ async function optional(d,s,conversationId,fromRecords){
      status.textContent='AI 正在整理讲解…';
      const raw=await requestText(messages(book,d,s,question,savedTurns(),exercises,images));
      if(!area.isConnected)return;
-     const reply=finalReply(raw);
+     let reply;
+     try{reply=finalReply(raw)}catch(error){
+       if(imageCount)return compose(draft,images,'AI 没有返回可用的讲解，图片和文字已保留，可以重试。');
+       throw error;
+     }
      if(!reply?.answer)return compose(draft,images,'换个知识点问问吧。只讲方法，不代做题。');
      const history=savedTurns();
      const previous=history.at(-1);
@@ -511,8 +525,8 @@ async function optional(d,s,conversationId,fromRecords){
      }
      $('#qa-title').focus({preventScroll:true});
      scrollTo(0,0);
-   }catch{
-     if(area.isConnected)compose(draft,images,imageCount?'暂时没收到完整讲解。请检查网络和 AI 设置，确认模型支持图片后重试。':'暂时没收到完整讲解，请检查网络和 AI 设置后重试。');
+   }catch(error){
+     if(area.isConnected)compose(draft,images,imageCount?imageRequestNotice(error):'暂时没收到完整讲解，请检查网络和 AI 设置后重试。');
    }
  }
  await openComposer();
