@@ -11,11 +11,42 @@ const icons=['book','math','english'];
 const examples=['比喻和拟人怎么区分？','为什么分数相加要先通分？','什么时候用过去时？'];
 const calendarDays=28;
 const readingSeconds=30;
+const maxImages=9;
+const maxImageLength=280000;
 const art=name=>`<img alt="" src="${icon(name)}" draggable="false">`;
 const speaker=`<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 18h8L24 9v30l-10-9H6zM31 15q8 9 0 18m6-24q14 15 0 30"/></svg>`;
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const $=selector=>document.querySelector(selector);
-const questionBubble=question=>`<article class="qa-question" aria-label="我的问题"><p>${esc(question||'提问')}</p></article>`;
+function questionBubble({question,imageCount=0},images=[]){
+ const text=question||(!imageCount?'提问':'');
+ return `<article class="qa-question" aria-label="我的问题">${text?`<p>${esc(text)}</p>`:''}${
+   images.length?`<div class="qa-question-images">${images.map((src,i)=>`<img src="${esc(src)}" alt="提问图片 ${i+1}">`).join('')}</div>`:
+   imageCount?`<small>${esc(imageCount)} 张图片</small>`:''}</article>`;
+}
+
+async function prepareImage(file){
+ const url=URL.createObjectURL(file);
+ try{
+   const image=new Image();
+   image.src=url;
+   await image.decode();
+   const canvas=document.createElement('canvas');
+   const ctx=canvas.getContext('2d',{alpha:false});
+   let scale=Math.min(1,1600/Math.max(image.naturalWidth,image.naturalHeight));
+   for(let attempt=0;attempt<6;attempt++,scale*=.75){
+     canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+     canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+     ctx.fillStyle='#fff';
+     ctx.fillRect(0,0,canvas.width,canvas.height);
+     ctx.drawImage(image,0,0,canvas.width,canvas.height);
+     for(const quality of [.86,.72,.58]){
+       const src=canvas.toDataURL('image/jpeg',quality);
+       if(src.startsWith('data:image/jpeg;base64,')&&src.length<=maxImageLength)return src;
+     }
+   }
+   throw Error('图片无法压缩');
+ }finally{URL.revokeObjectURL(url)}
+}
 const waitingDots='<div class="qa-wait" aria-hidden="true"><i></i><i></i><i></i></div>';
 const legacyConversation='legacy';
 const pendingReward=entry=>Boolean(entry&&!entry.claimed&&(entry.answer||entry.passed||Object.keys(entry.conversations||{}).length));
@@ -74,7 +105,8 @@ function open(recordDay=null){
      return history.map(({id,turns},index)=>{
        const pending=!entry.claimed&&index===0;
        const claimed=entry.claimed&&(entry.claimedConversation??legacyConversation)===id;
-       return {s,name,id,count:turns.length,label:turns[0]?.question||(turns.length?'AI 讲解':'原挑战奖励'),
+       const first=turns[0];
+       return {s,name,id,count:turns.length,label:first?.question||(first?.imageCount?`图片提问 · ${first.imageCount} 张`:(turns.length?'AI 讲解':'原挑战奖励')),
          updated:turns.at(-1)?.askedAt||0,pending,mark:rewardMark(claimed,pending)};
      });
    }).sort((a,b)=>Number(b.pending)-Number(a.pending)||b.updated-a.updated));
@@ -200,12 +232,12 @@ async function optional(d,s,conversationId,fromRecords){
    area.scrollTop=area.scrollHeight;
    previousScrollMax=area.scrollHeight-area.clientHeight;
  }
- function renderTurn(turn,reply,index){
+ function renderTurn(turn,reply,index,images){
    const label=completionLabel(reply);
    const paragraphs=highlightAnswer(reply.answer,reply.highlights).split(/\r?\n+/).filter(line=>line.trim());
    turn.className='qa-turn';
    turn.innerHTML=`
-       ${questionBubble(reply.question)}
+       ${questionBubble(reply,images)}
        <article class="qa-reply" aria-label="AI 讲解">
          <div class="qa-answer"><button class="qa-speaker" type="button" aria-label="朗读回答" title="朗读回答">${speaker}</button>
            ${paragraphs.map(line=>`<p>${line}</p>`).join('')}
@@ -312,14 +344,14 @@ async function optional(d,s,conversationId,fromRecords){
    }
    return;
  }
- function showWaiting(message,question){
+ function showWaiting(message,question,images){
    keyboard.reset();
    composer.hidden=true;
    controls.replaceChildren();
    status.textContent=message;
    if(question){
      enableTranscript();
-     area.insertAdjacentHTML('beforeend',`<div class="qa-turn qa-pending-turn">${questionBubble(question)}${waitingDots}</div>`);
+     area.insertAdjacentHTML('beforeend',`<div class="qa-turn qa-pending-turn">${questionBubble(question,images)}${waitingDots}</div>`);
      scrollToLatest();
    }else if(conversationId===null){
      area.innerHTML=waitingDots;
@@ -347,7 +379,7 @@ async function optional(d,s,conversationId,fromRecords){
    compose();
    if(focus)$('#qa-input').focus({preventScroll:true});
  }
- function compose(draft='',notice=''){
+ function compose(draft='',images=[],notice=''){
    area.querySelector('.qa-pending-turn')?.remove();
    if(conversationId===null){
      area.replaceChildren();
@@ -356,39 +388,109 @@ async function optional(d,s,conversationId,fromRecords){
    composer.hidden=false;
    const label=conversationId?'你还想弄明白哪一步？':'你对哪个知识点还有疑问？';
    controls.innerHTML=`<form id="composer"><label for="qa-input"${conversationId?' hidden':''}>${label}</label>
-   <textarea id="qa-input" aria-label="${label}" maxlength="180" rows="${conversationId?2:3}" aria-describedby="qa-status" placeholder="${conversationId?'输入追问…':'比如，'+examples[s]}"></textarea>
-   <button id="ask" class="primary" type="submit">${conversationId?'提交':'提交问题'}</button></form>`;
-   const form=$('#composer'),input=$('#qa-input');
+   <div class="qa-attachments" hidden><div class="qa-previews" aria-label="待发送的图片"></div><small id="qa-image-count" aria-live="polite"></small></div>
+   <div class="qa-input-wrap">
+     <div class="qa-image-picker">
+       <button id="qa-add-image" type="button" aria-label="添加图片" aria-expanded="false" aria-controls="qa-image-options">+</button>
+       <div id="qa-image-options" role="group" aria-label="选择图片来源" hidden>
+         <button type="button" data-picker="qa-camera">拍照</button>
+         <button type="button" data-picker="qa-album">选相册</button>
+       </div>
+     </div>
+     <textarea id="qa-input" aria-label="${label}" maxlength="180" rows="${conversationId?2:3}" aria-describedby="qa-status" placeholder="${conversationId?'输入追问…':'比如，'+examples[s]}"></textarea>
+   </div>
+   <input id="qa-camera" type="file" accept="image/*" capture="environment" hidden>
+   <input id="qa-album" type="file" accept="image/*" multiple hidden>
+   <button id="ask" class="primary" type="submit" disabled>${conversationId?'提交':'提交问题'}</button></form>`;
+   const form=$('#composer'),input=$('#qa-input'),ask=$('#ask'),add=$('#qa-add-image'),options=$('#qa-image-options');
+   const attachments=form.querySelector('.qa-attachments'),previews=attachments.firstElementChild,count=$('#qa-image-count');
+   let loading=false;
    input.value=draft;
-   $('#ask').onpointerdown=event=>{if(document.activeElement===input)event.preventDefault()};
+   ask.onpointerdown=event=>{if(document.activeElement===input)event.preventDefault()};
    status.textContent=notice;
+   function update(){
+     ask.disabled=loading||(!input.value.trim()&&!images.length);
+     add.disabled=loading||images.length>=maxImages;
+   }
+   function showPreviews(focusIndex){
+     previews.innerHTML=images.map((src,i)=>`<div class="qa-preview"><img src="${esc(src)}" alt="图片 ${i+1}"><button type="button" data-remove-image="${i}" aria-label="移除图片 ${i+1}">×</button></div>`).join('');
+     attachments.hidden=!images.length;
+     count.textContent=images.length?`${images.length} / ${maxImages} 张`:'';
+     update();
+     if(focusIndex!==undefined)(previews.children[Math.min(focusIndex,images.length-1)]?.lastElementChild??add).focus({preventScroll:true});
+   }
+   function toggleOptions(open){
+     options.hidden=!open;
+     add.setAttribute('aria-expanded',String(open));
+   }
+   add.onclick=()=>toggleOptions(options.hidden);
+   form.querySelector('.qa-image-picker').onfocusout=event=>{
+     if(event.relatedTarget&&!event.currentTarget.contains(event.relatedTarget))toggleOptions(false);
+   };
+   form.onkeydown=event=>{
+     if(event.key==='Escape'&&!options.hidden){event.preventDefault();toggleOptions(false);add.focus()}
+   };
+   options.onclick=event=>{
+     const picker=event.target.closest('[data-picker]');
+     if(!picker)return;
+     toggleOptions(false);
+     add.focus({preventScroll:true});
+     form.querySelector('#'+picker.dataset.picker).click();
+   };
+   async function addFiles(event){
+     const picker=event.target,files=[...picker.files];
+     picker.value='';
+     if(loading||!files.length)return;
+     loading=true;
+     update();
+     status.textContent='正在处理图片…';
+     let failed=false,full=false;
+     for(const file of files){
+       if(images.length>=maxImages){full=true;break}
+       try{images.push(await prepareImage(file))}
+       catch{failed=true}
+       if(!form.isConnected)return;
+     }
+     loading=false;
+     showPreviews();
+     previews.scrollLeft=previews.scrollWidth;
+     status.textContent=[failed?'有图片无法读取，请换一张。':'',full?'一次最多发送 9 张图片。':''].filter(Boolean).join('');
+     if(conversationId)scrollToLatest();
+   }
+   form.querySelectorAll('input[type=file]').forEach(picker=>picker.onchange=addFiles);
+   previews.onclick=event=>{
+     const button=event.target.closest('[data-remove-image]');
+     if(!button)return;
+     const index=Number(button.dataset.removeImage);
+     images.splice(index,1);
+     if(!loading)status.textContent='';
+     showPreviews(index);
+   };
+   input.oninput=update;
+   showPreviews();
    if(conversationId)scrollToLatest();
    form.onsubmit=event=>{
      event.preventDefault();
-     if(form.isConnected)void submit(input.value);
+     if(form.isConnected&&!ask.disabled)void submit(input.value,images);
    };
  }
- async function submit(draft){
+ async function submit(draft,images){
    if(d!==now())return open();
    const question=draft.trim();
-   if(!question){
-     status.textContent='先写下你的问题吧。';
-     $('#qa-input').focus();
-     return;
-   }
+   const imageCount=images.length;
    if(book.expedition?.readAnswers!==false)prepareVoice();
-   showWaiting('正在检查问题…',question);
+   showWaiting('正在检查问题…',{question,imageCount},images);
    try{
      const {answeredExercises,guard,messages,finalReply}=await import('./questions.js');
      if(!area.isConnected)return;
      const exercises=answeredExercises(book,d,s);
-     const notice=guard(question,exercises);
-     if(notice)return compose(draft,notice);
+     const notice=guard(question,exercises,imageCount>0);
+     if(notice)return compose(draft,images,notice);
      status.textContent='AI 正在整理讲解…';
-     const raw=await requestText(messages(book,d,s,question,savedTurns(),exercises));
+     const raw=await requestText(messages(book,d,s,question,savedTurns(),exercises,images));
      if(!area.isConnected)return;
      const reply=finalReply(raw);
-     if(!reply?.answer)return compose(draft,'换个知识点问问吧。只讲方法，不代做题。');
+     if(!reply?.answer)return compose(draft,images,'换个知识点问问吧。只讲方法，不代做题。');
      const history=savedTurns();
      const previous=history.at(-1);
      conversationId??=crypto.randomUUID();
@@ -396,9 +498,9 @@ async function optional(d,s,conversationId,fromRecords){
      const turns=(entry.conversations??={})[conversationId]??={};
      const replyId=crypto.randomUUID();
      const askedAt=Math.max(Date.now(),(previous?.askedAt||0)+1);
-     const saved=turns[replyId]={question,...reply,replyId,askedAt};
+     const saved=turns[replyId]={question,...(imageCount&&{imageCount}),...reply,replyId,askedAt};
      saveState();
-     const play=renderTurn(area.querySelector('.qa-pending-turn'),saved,history.length);
+     const play=renderTurn(area.querySelector('.qa-pending-turn'),saved,history.length,images);
      status.textContent='';
      followup.hidden=d!==now();
      scrollToLatest();
@@ -410,7 +512,7 @@ async function optional(d,s,conversationId,fromRecords){
      $('#qa-title').focus({preventScroll:true});
      scrollTo(0,0);
    }catch{
-     if(area.isConnected)compose(draft,'暂时没收到完整讲解，请检查网络和 AI 设置后重试。');
+     if(area.isConnected)compose(draft,images,imageCount?'暂时没收到完整讲解。请检查网络和 AI 设置，确认模型支持图片后重试。':'暂时没收到完整讲解，请检查网络和 AI 设置后重试。');
    }
  }
  await openComposer();
