@@ -325,6 +325,9 @@ body:has(.qa-sheet) #explore{pointer-events:auto}
  background:#fff;box-shadow:0 -2px 12px #10375935
 }
 .qa-sheet :is(#qa-status,#qa-reward-status){color:#365875;font-size:14px;margin-top:10px}
+.qa-sheet #qa-status[data-qa-notice]{
+ padding:8px 10px;border:1px solid #e6c48a;border-radius:10px;background:#fff6e4;color:#704419;line-height:1.45
+}
 .qa-sheet :is(#qa-status,#qa-reward-status,#qa-voice-status,#conversation):empty,.qa-sheet:has(#qa-status:not(:empty),#qa-composer:not([hidden])) #qa-reward-status{display:none}
 .qa-sheet #conversation:empty~:is(#qa-status,#qa-reward-status){margin:0}
 .qa-sheet:has(#conversation>.qa-wait) #qa-status{text-align:center;margin:8px 0 14px}

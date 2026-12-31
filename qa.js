@@ -24,13 +24,13 @@ function questionBubble({question,imageCount=0},images=[]){
    imageCount?`<small>${esc(imageCount)} 张图片</small>`:''}</article>`;
 }
 
-function imageRequestNotice({status,modelStatus}={}){
+function requestNotice({status,modelStatus}={},hasImages){
  if(status===401)return '家庭账号登录已过期，请重新登录后重试。';
- if(status===413||modelStatus===413)return '图片提交超过服务大小限制，请移除几张后重试。';
+ if(status===413||modelStatus===413)return hasImages?'图片提交超过服务大小限制，请移除几张后重试。':'提交内容超过服务大小限制，可以缩短问题后重试。';
  if(status===429||modelStatus===429)return 'AI 请求太频繁，请稍等片刻再试。';
- if([400,415,422].includes(modelStatus))return 'AI 模型拒绝了这次图片请求。请确认 AI 设置里的模型支持图片，或换一张图再试。';
+ if([400,415,422].includes(modelStatus))return hasImages?'AI 模型拒绝了这次图片请求。请确认 AI 设置里的模型支持图片，或换一张图再试。':'AI 模型拒绝了这次请求，请检查 AI 设置后重试。';
  if([401,403].includes(modelStatus))return 'AI 服务验证未通过，请检查 AI 设置里的密钥和模型权限。';
- if(modelStatus>=500)return 'AI 服务暂时无法处理这次图片请求，请稍后重试。';
+ if(modelStatus>=500)return hasImages?'AI 服务暂时无法处理这次图片请求，请稍后重试。':'AI 服务暂时无法处理这次请求，请稍后重试。';
  return '暂时没收到完整讲解，请检查网络和 AI 设置后重试。';
 }
 
@@ -358,6 +358,7 @@ async function optional(d,s,conversationId,fromRecords){
    keyboard.reset();
    composer.hidden=true;
    controls.replaceChildren();
+   status.removeAttribute('data-qa-notice');
    status.textContent=message;
    if(question){
      enableTranscript();
@@ -419,6 +420,7 @@ async function optional(d,s,conversationId,fromRecords){
    let loading=false;
    input.value=draft;
    ask.onpointerdown=event=>{if(document.activeElement===input)event.preventDefault()};
+   status.toggleAttribute('data-qa-notice',Boolean(notice));
    status.textContent=notice;
    function update(){
      ask.disabled=loading||(!input.value.trim()&&!images.length);
@@ -455,6 +457,7 @@ async function optional(d,s,conversationId,fromRecords){
      if(loading||!files.length)return;
      loading=true;
      update();
+     status.removeAttribute('data-qa-notice');
      status.textContent='正在处理图片…';
      let failed=false,full=false;
      for(const file of files){
@@ -466,6 +469,7 @@ async function optional(d,s,conversationId,fromRecords){
      loading=false;
      showPreviews();
      previews.scrollLeft=previews.scrollWidth;
+     status.toggleAttribute('data-qa-notice',failed||full);
      status.textContent=[failed?'有图片无法读取，请换一张。':'',full?'一次最多发送 9 张图片。':''].filter(Boolean).join('');
      if(conversationId)scrollToLatest();
    }
@@ -475,7 +479,10 @@ async function optional(d,s,conversationId,fromRecords){
      if(!button)return;
      const index=Number(button.dataset.removeImage);
      images.splice(index,1);
-     if(!loading)status.textContent='';
+     if(!loading&&status.textContent==='一次最多发送 9 张图片。'){
+       status.removeAttribute('data-qa-notice');
+       status.textContent='';
+     }
      showPreviews(index);
    };
    input.oninput=update;
@@ -493,7 +500,7 @@ async function optional(d,s,conversationId,fromRecords){
    if(book.expedition?.readAnswers!==false)prepareVoice();
    showWaiting('正在检查问题…',{question,imageCount},images);
    try{
-     const {answeredExercises,guard,messages,finalReply}=await import('./questions.js');
+     const {answeredExercises,guard,messages,finalReply,refusalNotice}=await import('./questions.js');
      if(!area.isConnected)return;
      const notice=guard(question,imageCount>0);
      if(notice)return compose(draft,images,notice);
@@ -502,11 +509,10 @@ async function optional(d,s,conversationId,fromRecords){
      const raw=await requestText(messages(book,d,s,question,savedTurns(),exercises,images));
      if(!area.isConnected)return;
      let reply;
-     try{reply=finalReply(raw)}catch(error){
-       if(imageCount)return compose(draft,images,'AI 没有返回可用的讲解，图片和文字已保留，可以重试。');
-       throw error;
+     try{reply=finalReply(raw)}catch{
+       return compose(draft,images,'AI 服务已响应，但返回的讲解无法显示。原问题已保留，可以重试。');
      }
-     if(!reply?.answer)return compose(draft,images,'换个知识点问问吧。只讲方法，不代做题。');
+     if(reply.refused)return compose(draft,images,refusalNotice(reply,s));
      const history=savedTurns();
      const previous=history.at(-1);
      conversationId??=crypto.randomUUID();
@@ -528,7 +534,7 @@ async function optional(d,s,conversationId,fromRecords){
      $('#qa-title').focus({preventScroll:true});
      scrollTo(0,0);
    }catch(error){
-     if(area.isConnected)compose(draft,images,imageCount?imageRequestNotice(error):'暂时没收到完整讲解，请检查网络和 AI 设置后重试。');
+     if(area.isConnected)compose(draft,images,requestNotice(error,imageCount>0));
    }
  }
  await openComposer();
