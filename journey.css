@@ -282,20 +282,21 @@ body:has(.qa-sheet) #explore{pointer-events:auto}
 .qa-sheet-head small{padding:2px 9px;border-radius:20px;background:#f4fbff;color:#124474;white-space:nowrap}
 .qa-sheet .paper{padding:clamp(16px,4vw,26px);box-shadow:0 4px #82b6d8}
 .qa-sheet label{font-weight:700}
-.qa-sheet textarea{display:block;width:100%;margin:8px 0 4px;resize:vertical}
 .qa-sheet :is(#ask,#setup-api),#conversation>button,#qa-followup:not([hidden]){display:block;width:100%;min-height:46px}
-.qa-sheet :is(#ask,#setup-api){margin-top:14px}
+.qa-sheet #setup-api{margin-top:14px}
 #qa-composer{margin:0}
 .qa-sheet:has(.qa-transcript) #qa-composer{margin-top:10px}
 .qa-sheet:has(.qa-transcript) .qa-composer-controls{padding-top:9px;border-top:1px solid #d5e6f3}
 .qa-input-wrap{
- display:flex;align-items:flex-end;gap:3px;margin-top:8px;padding:3px;border:1px solid #a8c7df;border-radius:13px;background:#fff
+ margin-top:8px;border:1px solid #a8c7df;border-radius:13px;background:#fff
 }
 .qa-input-wrap:focus-within{border-color:#3575a4}
 .qa-sheet .qa-input-wrap #qa-input{
- flex:1;min-width:0;margin:0;padding:8px 8px 8px 2px;border:0;background:transparent;box-shadow:none;resize:none
+ width:100%;margin:0;padding:8px 10px;border:0;background:transparent;box-shadow:none;line-height:1.35;text-align:left;resize:none
 }
 .qa-input-wrap #qa-input:focus-visible{outline:none}
+.qa-composer-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px 7px}
+.qa-sheet .qa-composer-actions #ask{width:auto;margin:0 0 0 auto;padding-inline:16px}
 .qa-image-picker{position:relative;flex:none}
 .qa-sheet .paper #qa-add-image{
  display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:10px;
@@ -316,11 +317,8 @@ body:has(.qa-sheet) #explore{pointer-events:auto}
  background:#173a58;color:#fff;box-shadow:none;font-size:19px;line-height:1
 }
 .qa-sheet .paper #ask:disabled{background:#dce3e9;color:#455b6d;box-shadow:none;opacity:1}
-.qa-sheet:has(.qa-transcript) #composer{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
-.qa-sheet:has(.qa-transcript) .qa-attachments{grid-column:1/-1;margin-top:0}
+.qa-sheet:has(.qa-transcript) .qa-attachments{margin:0 0 6px}
 .qa-sheet:has(.qa-transcript) .qa-input-wrap{margin-top:0}
-.qa-sheet:has(.qa-transcript) #qa-input{min-height:46px;line-height:1.35}
-.qa-sheet:has(.qa-transcript) #ask{width:auto;margin:0;padding-inline:14px}
 #qa-composer[data-lifted] .qa-composer-controls{position:relative;z-index:9;translate:0 calc(-1 * var(--qa-composer-lift))}
 #qa-composer[data-lifted] .qa-composer-controls::before{
  content:"";position:absolute;inset:-7px -8px -5px;z-index:-1;border-radius:16px;
@@ -385,7 +383,7 @@ body:has(.qa-sheet) #explore{pointer-events:auto}
 #qa-read-reward{margin-top:12px;padding:7px 10px;border-radius:10px;background:#fff3db;color:#783d0e;font-size:14px}
 .qa-sheet .paper #qa-followup{margin-top:14px}
 @media(orientation:landscape){
- .qa-sheet :is(#ask,#setup-api,#qa-followup,#conversation>button){max-width:280px;margin-inline:auto}
+ .qa-sheet :is(#setup-api,#qa-followup,#conversation>button){max-width:280px;margin-inline:auto}
 }
 @media(max-height:480px) and (min-width:480px){
  body:has(.qa-transcript) #page-header>div{padding-top:max(5px,env(safe-area-inset-top))}

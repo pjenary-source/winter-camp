@@ -400,18 +400,20 @@ async function optional(d,s,conversationId,fromRecords){
    controls.innerHTML=`<form id="composer"><label for="qa-input"${conversationId?' hidden':''}>${label}</label>
    <div class="qa-attachments" hidden><div class="qa-previews" aria-label="待发送的图片"></div><small id="qa-image-count" aria-live="polite"></small></div>
    <div class="qa-input-wrap">
-     <div class="qa-image-picker">
-       <button id="qa-add-image" type="button" aria-label="添加图片" aria-expanded="false" aria-controls="qa-image-options">+</button>
-       <div id="qa-image-options" role="group" aria-label="选择图片来源" hidden>
-         <button type="button" data-picker="qa-camera">拍照</button>
-         <button type="button" data-picker="qa-album">选相册</button>
-       </div>
-     </div>
      <textarea id="qa-input" aria-label="${label}" maxlength="180" rows="${conversationId?2:3}" aria-describedby="qa-status" placeholder="${conversationId?'输入追问…':'比如，'+examples[s]}"></textarea>
+     <div class="qa-composer-actions">
+       <div class="qa-image-picker">
+         <button id="qa-add-image" type="button" aria-label="添加图片" aria-expanded="false" aria-controls="qa-image-options">+</button>
+         <div id="qa-image-options" role="group" aria-label="选择图片来源" hidden>
+           <button type="button" data-picker="qa-camera">拍照</button>
+           <button type="button" data-picker="qa-album">选相册</button>
+         </div>
+       </div>
+       <button id="ask" class="primary" type="submit" disabled>${conversationId?'提交':'提交问题'}</button>
+     </div>
    </div>
    <input id="qa-camera" type="file" accept="image/*" capture="environment" hidden>
-   <input id="qa-album" type="file" accept="image/*" multiple hidden>
-   <button id="ask" class="primary" type="submit" disabled>${conversationId?'提交':'提交问题'}</button></form>`;
+   <input id="qa-album" type="file" accept="image/*" multiple hidden></form>`;
    const form=$('#composer'),input=$('#qa-input'),ask=$('#ask'),add=$('#qa-add-image'),options=$('#qa-image-options');
    const attachments=form.querySelector('.qa-attachments'),previews=attachments.firstElementChild,count=$('#qa-image-count');
    let loading=false;
